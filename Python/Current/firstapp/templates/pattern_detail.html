@@ -52,32 +52,42 @@
                 </div>
 
                 {% if pattern.steps %}
-                    <div class="step-checklist">
-                        {% for step in pattern.steps %}
-                            {% set is_completed = step.id in completed_step_ids %}
-                            <div class="step-checklist-item {% if is_completed %}is-complete{% endif %}">
-                                <form method="POST" action="{{ url_for('toggle_step_completion', pattern_id=pattern.id, step_id=step.id) }}" class="step-toggle-form">
-                                    <input type="hidden" name="completed" value="{{ '1' if is_completed else '0' }}">
-                                    <input
-                                        type="checkbox"
-                                        class="form-check-input step-toggle-checkbox"
-                                        {% if is_completed %}checked{% endif %}
-                                        onchange="this.form.completed.value=this.checked ? '1' : '0'; this.form.submit();"
-                                    >
-                                </form>
-
-                                <div class="flex-grow-1">
-                                    <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
-                                        <span class="step-label-badge">{{ step.step_label }}</span>
-                                        {% if step.stitch_count %}
-                                            <span class="badge text-bg-light">{{ step.stitch_count }}</span>
-                                        {% endif %}
-                                    </div>
-                                    <div class="step-instruction-text">{{ step.instruction }}</div>
+                    {% for section in grouped_step_sections %}
+                        <section class="step-section-block {% if not loop.last %}mb-4{% endif %}">
+                            <div class="step-section-header">
+                                <div>
+                                    <h4 class="h6 mb-1">{{ section.name }}</h4>
+                                    <p class="text-muted small mb-0">{{ section.steps|length }} 条步骤</p>
                                 </div>
                             </div>
-                        {% endfor %}
-                    </div>
+                            <div class="step-checklist mt-3">
+                                {% for step in section.steps %}
+                                    {% set is_completed = step.id in completed_step_ids %}
+                                    <div class="step-checklist-item {% if is_completed %}is-complete{% endif %}">
+                                        <form method="POST" action="{{ url_for('toggle_step_completion', pattern_id=pattern.id, step_id=step.id) }}" class="step-toggle-form">
+                                            <input type="hidden" name="completed" value="{{ '1' if is_completed else '0' }}">
+                                            <input
+                                                type="checkbox"
+                                                class="form-check-input step-toggle-checkbox"
+                                                {% if is_completed %}checked{% endif %}
+                                                onchange="this.form.completed.value=this.checked ? '1' : '0'; this.form.submit();"
+                                            >
+                                        </form>
+
+                                        <div class="flex-grow-1">
+                                            <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
+                                                <span class="step-label-badge">{{ step.step_label }}</span>
+                                                {% if step.stitch_count %}
+                                                    <span class="badge text-bg-light">{{ step.stitch_count }}</span>
+                                                {% endif %}
+                                            </div>
+                                            <div class="step-instruction-text">{{ step.instruction }}</div>
+                                        </div>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        </section>
+                    {% endfor %}
                 {% else %}
                     <div class="alert alert-light border mb-0">
                         这条图解还没有拆成具体的行 / 圈步骤。
@@ -125,6 +135,9 @@
                     {% elif progress_summary.next_step %}
                         <div class="next-step-card">
                             <div class="small text-muted mb-1">建议下一步</div>
+                            {% if progress_summary.next_step.section_name %}
+                                <div class="small text-muted">{{ progress_summary.next_step.section_name }}</div>
+                            {% endif %}
                             <div class="fw-semibold">{{ progress_summary.next_step.step_label }}</div>
                             <div class="small mt-1">{{ progress_summary.next_step.instruction }}</div>
                         </div>

@@ -110,6 +110,7 @@
                                     <div><strong>钩针示例：</strong> `R1` | 环起 6 短针 | 共 6 针</div>
                                     <div><strong>棒针示例：</strong> `第1行` | 正面全下针 | 24 针</div>
                                     <div class="mt-2"><strong>常用钩针符号：</strong> `X = 短针`，`V = 短针加针`，`A = 短针减针`，`T = 长针`</div>
+                                    <div class="mt-2"><strong>部分示例：</strong> 可以填 `薯心 / 薯皮 / 身体 / 耳朵 / 袖子`，详情页会自动按部分分组显示。</div>
                                 </div>
 
                                 <div id="stepRows" class="d-flex flex-column gap-3">
@@ -119,10 +120,14 @@
                                                 <input type="hidden" name="step_id[]" value="{{ step.id or '' }}">
                                                 <div class="row g-3 align-items-start">
                                                     <div class="col-md-2">
+                                                        <label class="form-label">部分</label>
+                                                        <input type="text" name="step_section[]" class="form-control step-section-input" value="{{ step.section_name or '' }}" placeholder="薯心">
+                                                    </div>
+                                                    <div class="col-md-2">
                                                         <label class="form-label">标签</label>
                                                         <input type="text" name="step_label[]" class="form-control" value="{{ step.step_label or '' }}" placeholder="{{ 'R1' if current_craft_type == 'crochet' else '第1行' }}">
                                                     </div>
-                                                    <div class="col-md-7">
+                                                    <div class="col-md-6">
                                                         <label class="form-label">步骤说明</label>
                                                         <textarea name="step_instruction[]" class="form-control" rows="2" placeholder="这一圈 / 这一行具体怎么织">{{ step.instruction or '' }}</textarea>
                                                     </div>
@@ -142,10 +147,14 @@
                                             <input type="hidden" name="step_id[]" value="">
                                             <div class="row g-3 align-items-start">
                                                 <div class="col-md-2">
+                                                    <label class="form-label">部分</label>
+                                                    <input type="text" name="step_section[]" class="form-control step-section-input" placeholder="薯心">
+                                                </div>
+                                                <div class="col-md-2">
                                                     <label class="form-label">标签</label>
                                                     <input type="text" name="step_label[]" class="form-control" placeholder="{{ 'R1' if current_craft_type == 'crochet' else '第1行' }}">
                                                 </div>
-                                                <div class="col-md-7">
+                                                <div class="col-md-6">
                                                     <label class="form-label">步骤说明</label>
                                                     <textarea name="step_instruction[]" class="form-control" rows="2" placeholder="这一圈 / 这一行具体怎么织"></textarea>
                                                 </div>
@@ -195,10 +204,14 @@
         <input type="hidden" name="step_id[]" value="">
         <div class="row g-3 align-items-start">
             <div class="col-md-2">
+                <label class="form-label">部分</label>
+                <input type="text" name="step_section[]" class="form-control step-section-input" placeholder="薯心">
+            </div>
+            <div class="col-md-2">
                 <label class="form-label">标签</label>
                 <input type="text" name="step_label[]" class="form-control js-step-label" placeholder="R1">
             </div>
-            <div class="col-md-7">
+            <div class="col-md-6">
                 <label class="form-label">步骤说明</label>
                 <textarea name="step_instruction[]" class="form-control" rows="2" placeholder="这一圈 / 这一行具体怎么织"></textarea>
             </div>
@@ -253,7 +266,12 @@ document.addEventListener("DOMContentLoaded", function () {
     addStepButton.addEventListener("click", function () {
         const fragment = stepRowTemplate.content.cloneNode(true);
         const labelInput = fragment.querySelector(".js-step-label");
+        const sectionInput = fragment.querySelector(".step-section-input");
+        const previousSectionInput = stepRows.querySelector(".step-editor-row:last-child .step-section-input");
         labelInput.placeholder = nextLabel();
+        if (previousSectionInput) {
+            sectionInput.value = previousSectionInput.value;
+        }
         stepRows.appendChild(fragment);
         bindRemoveButtons(stepRows);
     });

@@ -1,4 +1,5 @@
 import os
+import re
 from datetime import datetime
 from functools import wraps
 
@@ -73,6 +74,7 @@ SYMBOL_LEGENDS = {
         {"symbol": "( ) × n", "zh": "括号内容重复 n 次", "en": "repeat the bracketed stitches n times", "note": "结构化棒针描述里也常见"},
     ],
 }
+STEP_SECTION_LABEL_PATTERN = re.compile(r"^(?P<section>.+?)\s+(?P<label>(?:R|第)\S.*)$")
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = "change-this-secret-key"
@@ -177,6 +179,7 @@ class PatternStep(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     pattern_id = db.Column(db.Integer, db.ForeignKey("pattern.id"), nullable=False)
     sort_order = db.Column(db.Integer, nullable=False, default=1)
+    section_name = db.Column(db.String(120))
     step_label = db.Column(db.String(50), nullable=False)
     instruction = db.Column(db.Text, nullable=False)
     stitch_count = db.Column(db.String(80))
@@ -229,6 +232,15 @@ def ensure_schema_updates():
             connection.exec_driver_sql(
                 "ALTER TABLE pattern ADD COLUMN is_public BOOLEAN NOT NULL DEFAULT 1"
             )
+
+    if "pattern_step" in inspector.get_table_names():
+        step_columns = {column["name"] for column in inspector.get_columns("pattern_step")}
+        if "section_name" not in step_columns:
+            with db.engine.begin() as connection:
+                connection.exec_driver_sql(
+                    "ALTER TABLE pattern_step ADD COLUMN section_name VARCHAR(120)"
+                )
+        normalize_existing_step_sections()
 
 def save_uploaded_file(file_storage, prefix: str = ""):
     if not file_storage or not file_storage.filename:
@@ -293,24 +305,55 @@ def build_library_sections(patterns):
     return sections
 
 
+def infer_step_section_and_label(raw_label):
+    if not raw_label:
+        return None, ""
+
+    match = STEP_SECTION_LABEL_PATTERN.match(raw_label.strip())
+    if match:
+        return match.group("section").strip(), match.group("label").strip()
+    return None, raw_label.strip()
+
+
+def normalize_existing_step_sections():
+    steps = PatternStep.query.all()
+    changed = False
+
+    for step in steps:
+        if step.section_name:
+            continue
+
+        section_name, clean_label = infer_step_section_and_label(step.step_label)
+        if section_name:
+            step.section_name = section_name
+            step.step_label = clean_label
+            changed = True
+
+    if changed:
+        db.session.commit()
+
+
 def parse_step_rows(form_data):
     step_ids = form_data.getlist("step_id[]")
+    sections = form_data.getlist("step_section[]")
     labels = form_data.getlist("step_label[]")
     instructions = form_data.getlist("step_instruction[]")
     stitch_counts = form_data.getlist("step_stitch_count[]")
 
     rows = []
-    for step_id, label, instruction, stitch_count in zip(step_ids, labels, instructions, stitch_counts):
+    for step_id, section, label, instruction, stitch_count in zip(step_ids, sections, labels, instructions, stitch_counts):
+        clean_section = section.strip()
         clean_label = label.strip()
         clean_instruction = instruction.strip()
         clean_stitch_count = stitch_count.strip()
 
-        if not clean_label and not clean_instruction and not clean_stitch_count:
+        if not clean_section and not clean_label and not clean_instruction and not clean_stitch_count:
             continue
 
         rows.append(
             {
                 "id": step_id.strip(),
+                "section_name": clean_section,
                 "step_label": clean_label,
                 "instruction": clean_instruction,
                 "stitch_count": clean_stitch_count,
@@ -342,6 +385,7 @@ def sync_pattern_steps(pattern, step_rows):
             db.session.add(step)
 
         step.sort_order = order
+        step.section_name = row["section_name"] or None
         step.step_label = row["step_label"]
         step.instruction = row["instruction"]
         step.stitch_count = row["stitch_count"] or None
@@ -377,6 +421,22 @@ def build_step_progress_summary(pattern, completed_step_ids):
         "next_step": next_step,
         "is_complete": bool(total_steps) and completed_count == total_steps,
     }
+
+
+def build_grouped_step_sections(pattern):
+    sections = []
+    current_key = None
+    current_group = None
+
+    for step in pattern.steps:
+        group_name = step.section_name or "图解步骤"
+        if current_key != group_name:
+            current_group = {"name": group_name, "steps": []}
+            sections.append(current_group)
+            current_key = group_name
+        current_group["steps"].append(step)
+
+    return sections
 
 @app.route("/")
 def home():
@@ -611,12 +671,14 @@ def pattern_detail(pattern_id):
     latest_progress = pattern.progress_logs[0] if pattern.progress_logs else None
     completed_step_ids = get_completed_step_ids(pattern, current_user)
     progress_summary = build_step_progress_summary(pattern, completed_step_ids)
+    grouped_step_sections = build_grouped_step_sections(pattern)
     return render_template(
         "pattern_detail.html",
         pattern=pattern,
         latest_progress=latest_progress,
         completed_step_ids=completed_step_ids,
         progress_summary=progress_summary,
+        grouped_step_sections=grouped_step_sections,
     )
 
 

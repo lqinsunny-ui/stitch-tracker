@@ -77,6 +77,17 @@ body {
     gap: 0.9rem;
 }
 
+.step-section-block + .step-section-block {
+    border-top: 1px solid #edf1f7;
+    padding-top: 1.25rem;
+}
+
+.step-section-header {
+    align-items: center;
+    display: flex;
+    justify-content: space-between;
+}
+
 .step-checklist-item {
     align-items: flex-start;
     background: #ffffff;

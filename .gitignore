@@ -1,1 +1,16 @@
 .DS_Store
+**/.DS_Store
+
+.venv/
+**/.venv/
+
+__pycache__/
+**/__pycache__/
+*.pyc
+
+*.db
+*.sqlite
+*.sqlite3
+
+.pytest_cache/
+.mypy_cache/

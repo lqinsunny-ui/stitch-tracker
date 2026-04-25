@@ -1,5 +1,7 @@
+import json
 import os
 import re
+import shutil
 from datetime import datetime
 from functools import wraps
 
@@ -18,9 +20,14 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
-UPLOAD_FOLDER = os.path.join(BASE_DIR, "uploads")
+DATA_DIR = os.environ.get("APP_DATA_DIR", BASE_DIR)
+BUNDLED_UPLOAD_FOLDER = os.path.join(BASE_DIR, "uploads")
+SEED_PATTERNS_FILE = os.path.join(BASE_DIR, "seed_public_patterns.json")
+UPLOAD_FOLDER = os.path.join(DATA_DIR, "uploads")
+DATABASE_PATH = os.path.join(DATA_DIR, "site.db")
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "pdf"}
 ADMIN_EMAIL = "lqinsunny@gmail.com"
+SEED_USER_EMAIL = "seed-public-library@example.com"
 CRAFT_TYPE_LABELS = {"crochet": "钩针", "knitting": "棒针"}
 STATUS_LABELS = {
     "planned": "想做",
@@ -31,57 +38,107 @@ STATUS_LABELS = {
 }
 SYMBOL_LEGENDS = {
     "crochet": [
-        {"symbol": "MR", "zh": "环起 / 魔术环", "en": "magic ring / magic circle", "note": "玩偶和圆形起针最常见"},
-        {"symbol": "R / RN", "zh": "第几圈", "en": "round / round number", "note": "例如 R1、R2、R15"},
+        {"symbol": "CH", "zh": "锁针 / 辫子针", "en": "chain (ch)", "note": "起针常用"},
+        {"symbol": "SL", "zh": "引拔针", "en": "slip stitch (sl st)", "note": "收针、连接"},
         {"symbol": "X", "zh": "短针", "en": "single crochet (sc)", "note": "最常见基础针法"},
-        {"symbol": "V", "zh": "短针加针", "en": "single crochet increase (inc)", "note": "1 针里钩 2 个短针"},
-        {"symbol": "A", "zh": "短针减针", "en": "single crochet decrease (dec)", "note": "把 2 针并成 1 针"},
-        {"symbol": "W", "zh": "短针 3 加针", "en": "3 single crochets in 1 stitch", "note": "1 针里钩 3 个短针"},
-        {"symbol": "M", "zh": "短针 3 并 1", "en": "single crochet 3 together", "note": "3 针并成 1 针"},
-        {"symbol": "T", "zh": "长针", "en": "double crochet (dc)", "note": "常见柱状针法"},
-        {"symbol": "F", "zh": "中长针", "en": "half double crochet (hdc)", "note": "高度介于短针和长针之间"},
-        {"symbol": "TR", "zh": "长长针", "en": "treble crochet (tr)", "note": "比长针更高的柱状针"},
-        {"symbol": "DTR", "zh": "双长长针", "en": "double treble crochet (dtr)", "note": "更高的延伸柱状针"},
-        {"symbol": "CH", "zh": "锁针 / 辫子针", "en": "chain (ch)", "note": "起针、连接或空隙常用"},
-        {"symbol": "SL", "zh": "引拔针", "en": "slip stitch (sl st)", "note": "连接、收尾或移动位置"},
-        {"symbol": "K", "zh": "翻面 / 翻转片钩", "en": "turn the work", "note": "部分中文片钩图解会这样写，本次烤红薯图解也有用到"},
-        {"symbol": "BLO", "zh": "只钩后半针", "en": "back loop only", "note": "常用来做折痕或边缘层次"},
-        {"symbol": "FLO", "zh": "只钩前半针", "en": "front loop only", "note": "常用来做层次或留外圈"},
-        {"symbol": "REP", "zh": "重复", "en": "repeat", "note": "按指定区间反复钩织"},
-        {"symbol": "( ) × n", "zh": "括号内容重复 n 次", "en": "repeat the bracketed stitches n times", "note": "例如 3(x, v)"},
-        {"symbol": "* * × n", "zh": "星号内容重复 n 次", "en": "repeat from * to * n times", "note": "英文图解里很常见"},
-        {"symbol": "首位相连", "zh": "首尾连接", "en": "join to the first stitch", "note": "常与引拔针一起出现"},
+        {"symbol": "V", "zh": "短针加针", "en": "single crochet increase (inc)", "note": "1 个针目里钩 2 个短针"},
+        {"symbol": "A", "zh": "短针减针", "en": "single crochet decrease (dec)", "note": "2 个针目并成 1 针"},
+        {"symbol": "W", "zh": "短针加 3 针", "en": "3 single crochets in 1 stitch", "note": "1 个针目里钩 3 个短针"},
+        {"symbol": "M", "zh": "短针减 3 针", "en": "single crochet 3 together", "note": "3 个针目并成 1 针"},
+        {"symbol": "T", "zh": "中长针", "en": "half double crochet (hdc)", "note": "钩针绕线一圈"},
+        {"symbol": "TV", "zh": "中长针加针", "en": "2 half double crochets in 1 stitch", "note": "1 个针目里钩 2 个中长针"},
+        {"symbol": "TA", "zh": "中长针减针", "en": "half double crochet decrease", "note": "2 个针目并成 1 个中长针"},
+        {"symbol": "TW", "zh": "中长针加 3 针", "en": "3 half double crochets in 1 stitch", "note": "1 个针目里钩 3 个中长针"},
+        {"symbol": "TM", "zh": "中长针减 3 针", "en": "half double crochet 3 together", "note": "3 个针目并成 1 个中长针"},
+        {"symbol": "F", "zh": "长针", "en": "double crochet (dc)", "note": "钩针绕线一圈"},
+        {"symbol": "FV", "zh": "长针加针", "en": "2 double crochets in 1 stitch", "note": "1 个针目里钩 2 个长针"},
+        {"symbol": "FA", "zh": "长针减针", "en": "double crochet decrease", "note": "2 个针目并成 1 个长针"},
+        {"symbol": "FW", "zh": "长针加 3 针", "en": "3 double crochets in 1 stitch", "note": "1 个针目里钩 3 个长针"},
+        {"symbol": "FM", "zh": "长针减 3 针", "en": "double crochet 3 together", "note": "3 个针目并成 1 个长针"},
+        {"symbol": "E", "zh": "长长针", "en": "treble crochet (tr)", "note": "钩针绕线两圈"},
+        {"symbol": "EV", "zh": "长长针加针", "en": "2 treble crochets in 1 stitch", "note": "1 个针目里钩 2 个长长针"},
+        {"symbol": "EA", "zh": "长长针减针", "en": "treble crochet decrease", "note": "2 个针目并成 1 个长长针"},
+        {"symbol": "EW", "zh": "长长针加 3 针", "en": "3 treble crochets in 1 stitch", "note": "1 个针目里钩 3 个长长针"},
+        {"symbol": "R", "zh": "圈数", "en": "round", "note": "例如 R1、R2"},
+        {"symbol": "H", "zh": "行数", "en": "row", "note": "片织时常用"},
+        {"symbol": "MR / ○", "zh": "环形起针", "en": "magic ring / ring start", "note": "玩偶和圆形起针常见"},
+        {"symbol": "锁编起针", "zh": "锁编起针", "en": "chain foundation", "note": "用锁针先起底边"},
+        {"symbol": "K", "zh": "空一针", "en": "skip 1 stitch", "note": "跳过一个针目"},
+        {"symbol": "( )", "zh": "一组花样", "en": "pattern group", "note": "括号内作为一组处理"},
+        {"symbol": "[ ]", "zh": "一个针目里钩", "en": "work into the same stitch", "note": "方括号内都钩进同一针目"},
+        {"symbol": "NX", "zh": "内钩短针", "en": "inner single crochet", "note": "按你给的对照表命名"},
+        {"symbol": "NT", "zh": "内钩中长针", "en": "inner half double crochet", "note": "按你给的对照表命名"},
+        {"symbol": "NF", "zh": "内钩长针", "en": "inner double crochet", "note": "按你给的对照表命名"},
+        {"symbol": "WX", "zh": "外钩短针", "en": "outer single crochet", "note": "按你给的对照表命名"},
+        {"symbol": "WT", "zh": "外钩中长针", "en": "outer half double crochet", "note": "按你给的对照表命名"},
+        {"symbol": "WF", "zh": "外钩长针", "en": "outer double crochet", "note": "按你给的对照表命名"},
+        {"symbol": "UX", "zh": "萝卜丝短针", "en": "ribbed single crochet", "note": "按你给的对照表命名"},
+        {"symbol": "UF", "zh": "萝卜丝长针", "en": "ribbed double crochet", "note": "按你给的对照表命名"},
+        {"symbol": "G", "zh": "爆米花针", "en": "popcorn stitch", "note": "蓬起的一团花样"},
+        {"symbol": "Q", "zh": "枣形针", "en": "cluster stitch", "note": "3 个长针的枣形针"},
+        {"symbol": "B", "zh": "5 针爆米花针", "en": "5-double-crochet popcorn stitch", "note": "5 个长针组成的爆米花针"},
+        {"symbol": "N", "zh": "扭转短针 / 反短针", "en": "reverse single crochet / crab stitch", "note": "常用于边缘"},
+        {"symbol": "FLO", "zh": "前半针 / 外半针", "en": "front loop only", "note": "只钩前半针"},
+        {"symbol": "BLO", "zh": "后半针 / 内半针", "en": "back loop only", "note": "只钩后半针"},
     ],
     "knitting": [
-        {"symbol": "RS", "zh": "正面", "en": "right side", "note": "编织物的外侧 / 正面"},
-        {"symbol": "WS", "zh": "反面", "en": "wrong side", "note": "编织物的里侧 / 反面"},
-        {"symbol": "CO", "zh": "起针", "en": "cast on", "note": "开始织之前先起针"},
-        {"symbol": "BO", "zh": "收针", "en": "bind off / cast off", "note": "结束时收边"},
         {"symbol": "K", "zh": "下针", "en": "knit", "note": "棒针最基础针法"},
         {"symbol": "P", "zh": "上针", "en": "purl", "note": "与下针配合形成花样"},
-        {"symbol": "YO", "zh": "加针 / 空加针", "en": "yarn over", "note": "常用于镂空花样"},
-        {"symbol": "K2TOG", "zh": "2 并 1 下针", "en": "knit 2 together", "note": "右上并针"},
-        {"symbol": "SSK", "zh": "左上并针", "en": "slip, slip, knit", "note": "左倾减针"},
-        {"symbol": "P2TOG", "zh": "2 并 1 上针", "en": "purl 2 together", "note": "上针减针"},
-        {"symbol": "M1L", "zh": "左加针", "en": "make one left", "note": "左倾加针"},
-        {"symbol": "M1R", "zh": "右加针", "en": "make one right", "note": "右倾加针"},
-        {"symbol": "SL", "zh": "滑针", "en": "slip stitch", "note": "不织直接移到右针"},
+        {"symbol": "YO", "zh": "空加针", "en": "yarn over", "note": "最常见加针"},
+        {"symbol": "Ktbl", "zh": "扭针", "en": "knit through back loop", "note": "从后半针织下针"},
+        {"symbol": "Lli", "zh": "左加针", "en": "left lifted increase", "note": "按你给的对照表命名"},
+        {"symbol": "Rli", "zh": "右加针", "en": "right lifted increase", "note": "按你给的对照表命名"},
+        {"symbol": "K2tog", "zh": "左上 2 并 1", "en": "knit 2 stitches together", "note": "按你给的图表对应"},
+        {"symbol": "Ssk", "zh": "右上 2 并 1", "en": "slip, slip, knit", "note": "按你给的图表对应"},
+        {"symbol": "S2kp", "zh": "中上 3 并 1", "en": "central double decrease", "note": "居中的 3 并 1"},
+        {"symbol": "K3tog", "zh": "左上 3 并 1", "en": "knit 3 stitches together", "note": "向一侧收拢"},
+        {"symbol": "Sk2p", "zh": "右上 3 并 1", "en": "slip 1, k2tog, pass slipped stitch over", "note": "按你给的对照表命名"},
+        {"symbol": "Rc", "zh": "左上 1 针交叉", "en": "right cable", "note": "按你给的对照表命名"},
+        {"symbol": "Lc", "zh": "右上 1 针交叉", "en": "left cable", "note": "按你给的对照表命名"},
+        {"symbol": "C4b", "zh": "左上 2 针交叉", "en": "cable 4 back", "note": "4 针麻花后交叉"},
+        {"symbol": "C4f", "zh": "右上 2 针交叉", "en": "cable 4 front", "note": "4 针麻花前交叉"},
+        {"symbol": "YO inc", "zh": "无洞空加针", "en": "yarn over increase", "note": "更接近无洞效果"},
+        {"symbol": "M1R", "zh": "右加针", "en": "make 1 right slanting", "note": "右倾加针"},
+        {"symbol": "M1L", "zh": "左加针", "en": "make 1 left slanting", "note": "左倾加针"},
+        {"symbol": "KFB", "zh": "1 针放 2 针", "en": "knit 1, front and back", "note": "一针放二针"},
+        {"symbol": "KLL", "zh": "左侧提升加针", "en": "knit left lifted increase", "note": "按你给的对照表命名"},
+        {"symbol": "KRL", "zh": "右侧提升加针", "en": "knit right lifted increase", "note": "按你给的对照表命名"},
+        {"symbol": "M1-PL", "zh": "上针的左加针", "en": "make 1 purlwise left slanting", "note": "上针版左加针"},
+        {"symbol": "M1-PR", "zh": "上针的右加针", "en": "make 1 purlwise right slanting", "note": "上针版右加针"},
+        {"symbol": "P1FB", "zh": "上针的 1 针放 2 针", "en": "purl 1, front and back", "note": "上针一针放二针"},
+        {"symbol": "PLL", "zh": "上针的左侧提升加针", "en": "purlwise left lifted increase", "note": "按你给的对照表命名"},
+        {"symbol": "PLR", "zh": "上针的右侧提升加针", "en": "purlwise right lifted increase", "note": "按你给的对照表命名"},
+        {"symbol": "K2tog-tbl", "zh": "扭针的 2 针并 1 针", "en": "knit 2 stitches together through the back loops", "note": "从后半针并针"},
+        {"symbol": "SSP", "zh": "2 针并 1 针", "en": "slip, slip, purl", "note": "上针版左倾减针"},
+        {"symbol": "SKP", "zh": "2 针并 1 针（右上）", "en": "slip 1, knit 1, pass slipped stitch over", "note": "按你给的对照表命名"},
+        {"symbol": "SPP", "zh": "2 针并 1 针", "en": "slip 1, purl 1, pass slipped stitch over", "note": "上针版套收"},
+        {"symbol": "P2tog", "zh": "上针的 2 针并 1 针", "en": "purl 2 stitches together", "note": "上针减针"},
+        {"symbol": "P2tog-tbl", "zh": "上针的扭针 2 针并 1 针", "en": "purl 2 stitches together through the back loop", "note": "按你给的对照表命名"},
+        {"symbol": "SSSK", "zh": "3 针并 1 针（向左倾斜）", "en": "slip, slip, slip, knit", "note": "左倾 3 并 1"},
+        {"symbol": "P3tog", "zh": "上针 3 针并 1 针", "en": "purl 3 stitches together", "note": "上针版 3 并 1"},
+        {"symbol": "RS", "zh": "正面", "en": "right side", "note": "编织物外侧"},
+        {"symbol": "WS", "zh": "反面", "en": "wrong side", "note": "编织物里侧"},
+        {"symbol": "CO", "zh": "起针", "en": "cast on", "note": "开始编织前起针"},
+        {"symbol": "BO", "zh": "收针", "en": "bind off / cast off", "note": "结束时收边"},
+        {"symbol": "SL", "zh": "滑针", "en": "slip stitch", "note": "不织直接移针"},
         {"symbol": "PM", "zh": "放记号扣", "en": "place marker", "note": "标记位置"},
         {"symbol": "SM", "zh": "滑过记号扣", "en": "slip marker", "note": "继续下一段花样前常用"},
-        {"symbol": "C4F", "zh": "4 针麻花前交叉", "en": "cable 4 front", "note": "麻花针常用写法"},
-        {"symbol": "C4B", "zh": "4 针麻花后交叉", "en": "cable 4 back", "note": "与前交叉相对"},
-        {"symbol": "REP", "zh": "重复", "en": "repeat", "note": "按指定区间重复花样"},
-        {"symbol": "( ) × n", "zh": "括号内容重复 n 次", "en": "repeat the bracketed stitches n times", "note": "结构化棒针描述里也常见"},
+        {"symbol": "REP", "zh": "重复", "en": "repeat", "note": "按指定区间重复"},
     ],
 }
 STEP_SECTION_LABEL_PATTERN = re.compile(r"^(?P<section>.+?)\s+(?P<label>(?:R|第)\S.*)$")
 
+database_url = os.environ.get("DATABASE_URL")
+if database_url and database_url.startswith("postgres://"):
+    database_url = database_url.replace("postgres://", "postgresql://", 1)
+
 app = Flask(__name__)
-app.config["SECRET_KEY"] = "change-this-secret-key"
-app.config["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{os.path.join(BASE_DIR, 'site.db')}"
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "change-this-secret-key")
+app.config["SQLALCHEMY_DATABASE_URI"] = database_url or f"sqlite:///{DATABASE_PATH}"
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
 
+os.makedirs(DATA_DIR, exist_ok=True)
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 db = SQLAlchemy(app)
@@ -103,6 +160,12 @@ class User(UserMixin, db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     patterns = db.relationship("Pattern", backref="owner", lazy=True, cascade="all, delete-orphan")
+    projects = db.relationship(
+        "UserPatternProject",
+        backref="user",
+        lazy=True,
+        cascade="all, delete-orphan",
+    )
     step_completions = db.relationship(
         "UserStepCompletion",
         backref="user",
@@ -144,6 +207,12 @@ class Pattern(db.Model):
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     tags = db.relationship("Tag", secondary=pattern_tags, lazy="subquery", backref=db.backref("patterns", lazy=True))
+    user_projects = db.relationship(
+        "UserPatternProject",
+        backref="pattern",
+        lazy=True,
+        cascade="all, delete-orphan",
+    )
     steps = db.relationship(
         "PatternStep",
         backref="pattern",
@@ -169,10 +238,29 @@ class Pattern(db.Model):
         return "公开图解" if self.is_public else "仅自己可见"
 
     def can_manage(self, user):
-        return user.is_authenticated and getattr(user, "is_admin", False)
+        return user.is_authenticated and (
+            getattr(user, "is_admin", False) or self.user_id == user.id
+        )
 
     def step_term(self):
         return "圈" if self.craft_type == "crochet" else "行"
+
+
+class UserPatternProject(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    pattern_id = db.Column(db.Integer, db.ForeignKey("pattern.id"), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="planned")
+    notes = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    __table_args__ = (
+        db.UniqueConstraint("user_id", "pattern_id", name="uq_user_pattern_project"),
+    )
+
+    def status_label(self):
+        return STATUS_LABELS.get(self.status, self.status)
 
 
 class PatternStep(db.Model):
@@ -253,6 +341,73 @@ def save_uploaded_file(file_storage, prefix: str = ""):
     final_name = f"{prefix}{timestamp}_{filename}"
     file_storage.save(os.path.join(app.config["UPLOAD_FOLDER"], final_name))
     return final_name
+
+
+def ensure_seed_uploads(pattern_data):
+    for key in ("image_filename", "file_filename"):
+        filename = pattern_data.get(key)
+        if not filename:
+            continue
+
+        source_path = os.path.join(BUNDLED_UPLOAD_FOLDER, filename)
+        destination_path = os.path.join(UPLOAD_FOLDER, filename)
+        if os.path.exists(source_path) and not os.path.exists(destination_path):
+            shutil.copy2(source_path, destination_path)
+
+
+def seed_public_patterns_if_empty():
+    if Pattern.query.count() > 0 or not os.path.exists(SEED_PATTERNS_FILE):
+        return
+
+    with open(SEED_PATTERNS_FILE, "r", encoding="utf-8") as seed_file:
+        patterns_data = json.load(seed_file)
+
+    seed_user = User.query.filter_by(email=SEED_USER_EMAIL).first()
+    if not seed_user:
+        seed_user = User(username="公开图解馆", email=SEED_USER_EMAIL)
+        seed_user.set_password(os.environ.get("SEED_USER_PASSWORD", "seed-only-account"))
+        db.session.add(seed_user)
+        db.session.flush()
+
+    for pattern_data in patterns_data:
+        ensure_seed_uploads(pattern_data)
+
+        pattern = Pattern(
+            user_id=seed_user.id,
+            title=pattern_data["title"],
+            craft_type=pattern_data["craft_type"],
+            category=pattern_data["category"],
+            difficulty=pattern_data["difficulty"],
+            yarn_info=pattern_data.get("yarn_info", ""),
+            needle_size=pattern_data.get("needle_size", ""),
+            source=pattern_data.get("source", ""),
+            notes=pattern_data.get("notes", ""),
+            image_filename=pattern_data.get("image_filename"),
+            file_filename=pattern_data.get("file_filename"),
+            is_public=pattern_data.get("is_public", True),
+        )
+        db.session.add(pattern)
+        db.session.flush()
+
+        for tag_name in pattern_data.get("tags", []):
+            tag = Tag.query.filter_by(name=tag_name).first()
+            if not tag:
+                tag = Tag(name=tag_name)
+            pattern.tags.append(tag)
+
+        for order, step_data in enumerate(pattern_data.get("steps", []), start=1):
+            db.session.add(
+                PatternStep(
+                    pattern_id=pattern.id,
+                    sort_order=order,
+                    section_name=step_data.get("section_name"),
+                    step_label=step_data["step_label"],
+                    instruction=step_data["instruction"],
+                    stitch_count=step_data.get("stitch_count"),
+                )
+            )
+
+    db.session.commit()
 
 
 def owner_required(model_getter):
@@ -438,6 +593,41 @@ def build_grouped_step_sections(pattern):
 
     return sections
 
+
+def get_user_project(pattern, user):
+    if not user.is_authenticated:
+        return None
+    return UserPatternProject.query.filter_by(user_id=user.id, pattern_id=pattern.id).first()
+
+
+def get_or_create_user_project(pattern, user_id, status="planned"):
+    project = UserPatternProject.query.filter_by(
+        user_id=user_id,
+        pattern_id=pattern.id,
+    ).first()
+    if project:
+        return project, False
+
+    project = UserPatternProject(
+        user_id=user_id,
+        pattern_id=pattern.id,
+        status=status,
+    )
+    db.session.add(project)
+    return project, True
+
+
+def get_completed_step_ids_for_project(project):
+    if not project or not project.pattern.steps:
+        return set()
+
+    step_ids = [step.id for step in project.pattern.steps]
+    completions = UserStepCompletion.query.filter(
+        UserStepCompletion.user_id == project.user_id,
+        UserStepCompletion.pattern_step_id.in_(step_ids),
+    ).all()
+    return {completion.pattern_step_id for completion in completions}
+
 @app.route("/")
 def home():
     return render_template("home.html")
@@ -506,16 +696,12 @@ def logout():
 @app.route("/dashboard")
 @login_required
 def dashboard():
-    if current_user.is_admin:
-        in_progress = Pattern.query.filter_by(status="in_progress").count()
-        planned = Pattern.query.filter_by(status="planned").count()
-        completed = Pattern.query.filter_by(status="completed").count()
-        recent_patterns = Pattern.query.order_by(Pattern.updated_at.desc()).limit(5).all()
-    else:
-        in_progress = 0
-        planned = 0
-        completed = 0
-        recent_patterns = []
+    project_query = UserPatternProject.query.filter_by(user_id=current_user.id)
+    in_progress = project_query.filter_by(status="in_progress").count()
+    planned = project_query.filter_by(status="planned").count()
+    completed = project_query.filter_by(status="completed").count()
+    recent_projects = project_query.order_by(UserPatternProject.updated_at.desc()).limit(5).all()
+    recent_patterns = Pattern.query.order_by(Pattern.updated_at.desc()).limit(5).all() if current_user.is_admin else []
     public_pattern_count = Pattern.query.filter_by(is_public=True).count()
     public_category_count = Pattern.query.with_entities(Pattern.category).filter_by(is_public=True).distinct().count()
     recent_public_patterns = (
@@ -529,6 +715,7 @@ def dashboard():
         in_progress=in_progress,
         planned=planned,
         completed=completed,
+        recent_projects=recent_projects,
         recent_patterns=recent_patterns,
         public_pattern_count=public_pattern_count,
         public_category_count=public_category_count,
@@ -551,6 +738,10 @@ def library():
 
     public_patterns = query.order_by(Pattern.updated_at.desc()).all()
     sections = build_library_sections(public_patterns)
+    saved_pattern_ids = {
+        project.pattern_id
+        for project in UserPatternProject.query.filter_by(user_id=current_user.id).all()
+    }
 
     return render_template(
         "library.html",
@@ -558,6 +749,7 @@ def library():
         public_patterns=public_patterns,
         search=search,
         craft_type=craft_type,
+        saved_pattern_ids=saved_pattern_ids,
     )
 
 
@@ -573,40 +765,46 @@ def library_category(category_name):
     patterns = query.order_by(Pattern.updated_at.desc()).all()
     if not patterns:
         abort(404)
+    saved_pattern_ids = {
+        project.pattern_id
+        for project in UserPatternProject.query.filter_by(user_id=current_user.id).all()
+    }
 
     return render_template(
         "library_category.html",
         category_name=category_name,
         patterns=patterns,
         craft_type=craft_type,
+        saved_pattern_ids=saved_pattern_ids,
     )
 
 
 @app.route("/patterns")
 @login_required
-@admin_required
 def pattern_list():
     search = request.args.get("search", "").strip()
-    status = request.args.get("status", "").strip()
     craft_type = request.args.get("craft_type", "").strip()
 
-    query = Pattern.query.filter_by(user_id=current_user.id)
+    if current_user.is_admin:
+        query = Pattern.query
+    else:
+        query = Pattern.query.filter_by(user_id=current_user.id)
 
     if search:
         query = query.filter(Pattern.title.ilike(f"%{search}%"))
-    if status:
-        query = query.filter_by(status=status)
     if craft_type:
         query = query.filter_by(craft_type=craft_type)
 
     patterns = query.order_by(Pattern.updated_at.desc()).all()
-    return render_template("pattern_list.html", patterns=patterns, search=search, status=status, craft_type=craft_type)
+    return render_template("pattern_list.html", patterns=patterns, search=search, craft_type=craft_type)
 
 
 @app.route("/patterns/new", methods=["GET", "POST"])
 @login_required
-@admin_required
 def create_pattern():
+    creation_mode = request.form.get("creation_mode", request.args.get("mode", "pattern")).strip() or "pattern"
+    is_project_mode = creation_mode == "project"
+
     if request.method == "POST":
         title = request.form.get("title", "").strip()
         craft_type = request.form.get("craft_type", "crochet")
@@ -615,19 +813,28 @@ def create_pattern():
         yarn_info = request.form.get("yarn_info", "").strip()
         needle_size = request.form.get("needle_size", "").strip()
         source = request.form.get("source", "").strip()
-        status = request.form.get("status", "planned")
         notes = request.form.get("notes", "").strip()
         tags_text = request.form.get("tags", "").strip()
-        is_public = parse_public_checkbox()
+        is_public = False if is_project_mode else parse_public_checkbox()
         step_rows = parse_step_rows(request.form)
 
         if not title or not category:
             flash("图解名称和成品分类是必填项。", "danger")
-            return render_template("pattern_form.html", pattern=None)
+            return render_template(
+                "pattern_form.html",
+                pattern=None,
+                step_rows=step_rows,
+                creation_mode=creation_mode,
+            )
         step_error = validate_step_rows(step_rows)
         if step_error:
             flash(step_error, "danger")
-            return render_template("pattern_form.html", pattern=None, step_rows=step_rows)
+            return render_template(
+                "pattern_form.html",
+                pattern=None,
+                step_rows=step_rows,
+                creation_mode=creation_mode,
+            )
 
         image_filename = save_uploaded_file(request.files.get("image"), prefix="img_")
         file_filename = save_uploaded_file(request.files.get("pattern_file"), prefix="file_")
@@ -641,7 +848,6 @@ def create_pattern():
             yarn_info=yarn_info,
             needle_size=needle_size,
             source=source,
-            status=status,
             notes=notes,
             image_filename=image_filename,
             file_filename=file_filename,
@@ -656,37 +862,45 @@ def create_pattern():
 
         db.session.add(pattern)
         sync_pattern_steps(pattern, step_rows)
+        if is_project_mode:
+            project, _ = get_or_create_user_project(pattern, current_user.id)
         db.session.commit()
+        if is_project_mode:
+            flash("私人项目已创建，并加入你的项目列表。", "success")
+            return redirect(url_for("project_detail", project_id=project.id))
+
         flash("图解已新增。", "success")
         return redirect(url_for("pattern_detail", pattern_id=pattern.id))
 
-    return render_template("pattern_form.html", pattern=None, step_rows=[])
+    return render_template(
+        "pattern_form.html",
+        pattern=None,
+        step_rows=[],
+        creation_mode=creation_mode,
+    )
 
 @app.route("/patterns/<int:pattern_id>")
 @login_required
 def pattern_detail(pattern_id):
     pattern = Pattern.query.get_or_404(pattern_id)
-    if not pattern.is_public and pattern.user_id != current_user.id:
+    if not pattern.is_public and not pattern.can_manage(current_user):
         abort(403)
-    latest_progress = pattern.progress_logs[0] if pattern.progress_logs else None
-    completed_step_ids = get_completed_step_ids(pattern, current_user)
-    progress_summary = build_step_progress_summary(pattern, completed_step_ids)
+    user_project = get_user_project(pattern, current_user)
     grouped_step_sections = build_grouped_step_sections(pattern)
     return render_template(
         "pattern_detail.html",
         pattern=pattern,
-        latest_progress=latest_progress,
-        completed_step_ids=completed_step_ids,
-        progress_summary=progress_summary,
+        user_project=user_project,
         grouped_step_sections=grouped_step_sections,
     )
 
 
 @app.route("/patterns/<int:pattern_id>/edit", methods=["GET", "POST"])
 @login_required
-@admin_required
 def edit_pattern(pattern_id):
     pattern = Pattern.query.get_or_404(pattern_id)
+    if not pattern.can_manage(current_user):
+        abort(403)
 
     if request.method == "POST":
         pattern.title = request.form.get("title", "").strip()
@@ -696,7 +910,6 @@ def edit_pattern(pattern_id):
         pattern.yarn_info = request.form.get("yarn_info", "").strip()
         pattern.needle_size = request.form.get("needle_size", "").strip()
         pattern.source = request.form.get("source", "").strip()
-        pattern.status = request.form.get("status", "planned")
         pattern.notes = request.form.get("notes", "").strip()
         pattern.is_public = parse_public_checkbox()
         step_rows = parse_step_rows(request.form)
@@ -731,23 +944,102 @@ def edit_pattern(pattern_id):
 
 @app.route("/patterns/<int:pattern_id>/delete", methods=["POST"])
 @login_required
-@admin_required
 def delete_pattern(pattern_id):
     pattern = Pattern.query.get_or_404(pattern_id)
+    if not pattern.can_manage(current_user):
+        abort(403)
     db.session.delete(pattern)
     db.session.commit()
     flash("图解已删除。", "info")
     return redirect(url_for("pattern_list"))
 
 
-@app.route("/patterns/<int:pattern_id>/steps/<int:step_id>/toggle", methods=["POST"])
+@app.route("/patterns/<int:pattern_id>/save", methods=["POST"])
 @login_required
-def toggle_step_completion(pattern_id, step_id):
+def save_pattern_to_projects(pattern_id):
     pattern = Pattern.query.get_or_404(pattern_id)
-    if not pattern.is_public and pattern.user_id != current_user.id:
+    if not pattern.is_public:
         abort(403)
 
-    step = PatternStep.query.filter_by(id=step_id, pattern_id=pattern.id).first_or_404()
+    project, created = get_or_create_user_project(pattern, current_user.id)
+    if not created:
+        flash("这条图解已经在你的项目列表里了。", "info")
+        return redirect(url_for("project_detail", project_id=project.id))
+
+    db.session.commit()
+    flash("已保存到你的项目里。", "success")
+    return redirect(url_for("project_detail", project_id=project.id))
+
+
+@app.route("/projects")
+@login_required
+def my_projects():
+    search = request.args.get("search", "").strip()
+    status = request.args.get("status", "").strip()
+
+    query = UserPatternProject.query.filter_by(user_id=current_user.id).join(Pattern)
+
+    if search:
+        query = query.filter(Pattern.title.ilike(f"%{search}%"))
+    if status:
+        query = query.filter(UserPatternProject.status == status)
+
+    projects = query.order_by(UserPatternProject.updated_at.desc()).all()
+    return render_template(
+        "my_projects.html",
+        projects=projects,
+        search=search,
+        status=status,
+    )
+
+
+@app.route("/projects/<int:project_id>")
+@login_required
+def project_detail(project_id):
+    project = UserPatternProject.query.get_or_404(project_id)
+    if project.user_id != current_user.id:
+        abort(403)
+
+    grouped_step_sections = build_grouped_step_sections(project.pattern)
+    completed_step_ids = get_completed_step_ids_for_project(project)
+    progress_summary = build_step_progress_summary(project.pattern, completed_step_ids)
+
+    return render_template(
+        "project_detail.html",
+        project=project,
+        pattern=project.pattern,
+        grouped_step_sections=grouped_step_sections,
+        completed_step_ids=completed_step_ids,
+        progress_summary=progress_summary,
+    )
+
+
+@app.route("/projects/<int:project_id>/status", methods=["POST"])
+@login_required
+def update_project_status(project_id):
+    project = UserPatternProject.query.get_or_404(project_id)
+    if project.user_id != current_user.id:
+        abort(403)
+
+    status = request.form.get("status", "").strip()
+    if status not in STATUS_LABELS:
+        flash("项目状态无效。", "danger")
+        return redirect(url_for("project_detail", project_id=project.id))
+
+    project.status = status
+    db.session.commit()
+    flash("项目状态已更新。", "success")
+    return redirect(url_for("project_detail", project_id=project.id))
+
+
+@app.route("/projects/<int:project_id>/steps/<int:step_id>/toggle", methods=["POST"])
+@login_required
+def toggle_project_step_completion(project_id, step_id):
+    project = UserPatternProject.query.get_or_404(project_id)
+    if project.user_id != current_user.id:
+        abort(403)
+
+    step = PatternStep.query.filter_by(id=step_id, pattern_id=project.pattern_id).first_or_404()
     should_complete = request.form.get("completed") == "1"
     completion = UserStepCompletion.query.filter_by(
         user_id=current_user.id,
@@ -764,27 +1056,59 @@ def toggle_step_completion(pattern_id, step_id):
     elif not should_complete and completion:
         db.session.delete(completion)
 
+    db.session.flush()
+    completed_step_ids = get_completed_step_ids_for_project(project)
+    progress_summary = build_step_progress_summary(project.pattern, completed_step_ids)
+    if progress_summary["is_complete"]:
+        project.status = "completed"
+    elif progress_summary["completed_count"] > 0 and project.status == "planned":
+        project.status = "in_progress"
+    elif progress_summary["completed_count"] == 0 and project.status == "completed":
+        project.status = "planned"
+
     db.session.commit()
-    return redirect(url_for("pattern_detail", pattern_id=pattern.id) + "#step-checklist")
+    return redirect(url_for("project_detail", project_id=project.id) + "#project-steps")
 
 
-@app.route("/patterns/<int:pattern_id>/steps/reset", methods=["POST"])
+@app.route("/projects/<int:project_id>/steps/reset", methods=["POST"])
 @login_required
-def reset_step_completion(pattern_id):
-    pattern = Pattern.query.get_or_404(pattern_id)
-    if not pattern.is_public and pattern.user_id != current_user.id:
+def reset_project_step_completion(project_id):
+    project = UserPatternProject.query.get_or_404(project_id)
+    if project.user_id != current_user.id:
         abort(403)
 
-    step_ids = [step.id for step in pattern.steps]
+    step_ids = [step.id for step in project.pattern.steps]
     if step_ids:
         UserStepCompletion.query.filter(
             UserStepCompletion.user_id == current_user.id,
             UserStepCompletion.pattern_step_id.in_(step_ids),
         ).delete(synchronize_session=False)
-        db.session.commit()
+    if project.status in {"completed", "in_progress"}:
+        project.status = "planned"
+    db.session.commit()
 
     flash("你的勾选进度已经重置。", "info")
-    return redirect(url_for("pattern_detail", pattern_id=pattern.id) + "#step-checklist")
+    return redirect(url_for("project_detail", project_id=project.id) + "#project-steps")
+
+
+@app.route("/projects/<int:project_id>/remove", methods=["POST"])
+@login_required
+def remove_project(project_id):
+    project = UserPatternProject.query.get_or_404(project_id)
+    if project.user_id != current_user.id:
+        abort(403)
+
+    step_ids = [step.id for step in project.pattern.steps]
+    if step_ids:
+        UserStepCompletion.query.filter(
+            UserStepCompletion.user_id == current_user.id,
+            UserStepCompletion.pattern_step_id.in_(step_ids),
+        ).delete(synchronize_session=False)
+    db.session.delete(project)
+    db.session.commit()
+
+    flash("这条图解已经从你的项目里移除。", "info")
+    return redirect(url_for("my_projects"))
 
 
 @app.route("/patterns/<int:pattern_id>/progress", methods=["POST"])
@@ -805,11 +1129,6 @@ def add_progress(pattern_id):
         percent = 0
 
     log = ProgressLog(pattern_id=pattern.id, content=content, percent=percent)
-    if percent == 100:
-        pattern.status = "completed"
-    elif pattern.status == "planned":
-        pattern.status = "in_progress"
-
     db.session.add(log)
     db.session.commit()
     flash("进度已更新。", "success")
@@ -835,6 +1154,7 @@ def init_db_command():
 
 with app.app_context():
     ensure_schema_updates()
+    seed_public_patterns_if_empty()
 
 
 if __name__ == "__main__":

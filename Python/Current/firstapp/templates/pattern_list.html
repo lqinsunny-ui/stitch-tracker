@@ -1,8 +1,17 @@
 {% extends 'base.html' %}
-{% block title %}我的图解{% endblock %}
+{% block title %}{{ '图解管理' if current_user.is_admin else '我的发布' }}{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2 class="mb-0">我的图解</h2>
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div>
+        <h2 class="mb-1">{{ '图解管理' if current_user.is_admin else '我的发布' }}</h2>
+        <p class="text-muted mb-0">
+            {% if current_user.is_admin %}
+                这里能查看并管理所有用户发布的图解。
+            {% else %}
+                这里是你发布的图解列表；你可以自由编辑自己的内容。
+            {% endif %}
+        </p>
+    </div>
     <a href="{{ url_for('create_pattern') }}" class="btn btn-primary">+ 新增图解</a>
 </div>
 
@@ -15,16 +24,6 @@
             <option value="">全部工艺</option>
             <option value="crochet" {% if craft_type == 'crochet' %}selected{% endif %}>钩针</option>
             <option value="knitting" {% if craft_type == 'knitting' %}selected{% endif %}>棒针</option>
-        </select>
-    </div>
-    <div class="col-md-3">
-        <select name="status" class="form-select">
-            <option value="">全部状态</option>
-            <option value="planned" {% if status == 'planned' %}selected{% endif %}>想做</option>
-            <option value="in_progress" {% if status == 'in_progress' %}selected{% endif %}>进行中</option>
-            <option value="completed" {% if status == 'completed' %}selected{% endif %}>已完成</option>
-            <option value="paused" {% if status == 'paused' %}selected{% endif %}>暂停</option>
-            <option value="abandoned" {% if status == 'abandoned' %}selected{% endif %}>放弃</option>
         </select>
     </div>
     <div class="col-md-2 d-grid">
@@ -43,7 +42,7 @@
                     <h5 class="card-title">{{ pattern.title }}</h5>
                     <p class="card-text text-muted mb-2">{{ pattern.craft_label() }} · {{ pattern.category }}</p>
                     <p class="card-text d-flex gap-2 flex-wrap">
-                        <span class="badge text-bg-light">{{ pattern.status_label() }}</span>
+                        <span class="badge text-bg-light">{{ pattern.difficulty }}</span>
                         <span class="badge {% if pattern.is_public %}text-bg-success{% else %}text-bg-secondary{% endif %}">{{ pattern.visibility_label() }}</span>
                     </p>
                     <a href="{{ url_for('pattern_detail', pattern_id=pattern.id) }}" class="btn btn-sm btn-primary">查看详情</a>

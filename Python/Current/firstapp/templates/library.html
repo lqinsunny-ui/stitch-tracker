@@ -4,11 +4,9 @@
 <div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-3">
     <div>
         <h2 class="mb-1">公开图解馆</h2>
-        <p class="text-muted mb-0">登录用户都能先按分类浏览这里的公开图解，再决定要不要收藏或继续自己的项目。</p>
+        <p class="text-muted mb-0">登录用户都能先按分类浏览这里的公开图解，再决定要不要保存到自己的“我的项目”里。</p>
     </div>
-    {% if current_user.is_admin %}
-        <a href="{{ url_for('create_pattern') }}" class="btn btn-primary">+ 添加公开图解</a>
-    {% endif %}
+    <a href="{{ url_for('create_pattern') }}" class="btn btn-primary">+ 发布图解</a>
 </div>
 
 <form method="GET" class="row g-3 mb-4">
@@ -35,7 +33,7 @@
         <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
             <div>
                 <h3 class="h5 mb-1">公开图解符号对照表</h3>
-                <p class="text-muted mb-0">先看懂符号再看图解会顺很多。钩针这套里已经包含你要的 `X = 短针`、`V = 短针加针`、`T = 长针`。</p>
+                <p class="text-muted mb-0">先看懂符号再看图解会顺很多。这里已经按你给的对照表更新成 `X = 短针`、`V = 短针加针`、`T = 中长针`、`F = 长针` 这套写法。</p>
             </div>
         </div>
         <div class="row g-4">
@@ -118,8 +116,13 @@
                                 <h4 class="h5">{{ pattern.title }}</h4>
                                 <p class="text-muted mb-2">{{ pattern.craft_label() }} · {{ pattern.owner.username }}</p>
                                 <p class="small mb-3">
-                                    <span class="badge text-bg-light">{{ pattern.status_label() }}</span>
-                                    <span class="badge text-bg-success">公开</span>
+                                    <span class="badge text-bg-light">{{ pattern.difficulty }}</span>
+                                    <span class="badge text-bg-light">{{ pattern.needle_size or '针号未填' }}</span>
+                                    {% if pattern.id in saved_pattern_ids %}
+                                        <span class="badge text-bg-success">已加入我的项目</span>
+                                    {% else %}
+                                        <span class="badge text-bg-secondary">公开图解</span>
+                                    {% endif %}
                                 </p>
                                 <a href="{{ url_for('pattern_detail', pattern_id=pattern.id) }}" class="btn btn-sm btn-primary">查看详情</a>
                             </div>
@@ -135,9 +138,9 @@
                 <h3 class="h5">公开图解馆里还没有符合条件的内容</h3>
                 {% if current_user.is_admin %}
                     <p class="text-muted mb-3">你可以先新增一条图解，并勾选“公开显示在图解馆中”。</p>
-                    <a href="{{ url_for('create_pattern') }}" class="btn btn-primary">去新增图解</a>
+                    <a href="{{ url_for('create_pattern') }}" class="btn btn-primary">去发布图解</a>
                 {% else %}
-                    <p class="text-muted mb-0">等管理员添加第一批公开图解后，这里就会显示分类内容。</p>
+                    <p class="text-muted mb-0">等第一批用户发布公开图解后，这里就会显示分类内容。</p>
                 {% endif %}
             </div>
         </div>

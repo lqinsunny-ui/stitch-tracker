@@ -3,17 +3,18 @@
 
 {% block content %}
 {% set existing_tags = pattern.tags | map(attribute='name') | join(', ') if pattern else '' %}
+{% set form_mode = creation_mode if creation_mode is defined else 'pattern' %}
+{% set is_project_mode = form_mode == 'project' %}
 {% set current_title = request.form.get('title', pattern.title if pattern else '') %}
 {% set current_category = request.form.get('category', pattern.category if pattern else '') %}
 {% set current_craft_type = request.form.get('craft_type', pattern.craft_type if pattern else 'crochet') %}
 {% set current_difficulty = request.form.get('difficulty', pattern.difficulty if pattern else 'beginner') %}
-{% set current_status = request.form.get('status', pattern.status if pattern else 'planned') %}
 {% set current_yarn_info = request.form.get('yarn_info', pattern.yarn_info if pattern else '') %}
 {% set current_needle_size = request.form.get('needle_size', pattern.needle_size if pattern else '') %}
 {% set current_source = request.form.get('source', pattern.source if pattern else '') %}
 {% set current_tags = request.form.get('tags', existing_tags) %}
 {% set current_notes = request.form.get('notes', pattern.notes if pattern else '') %}
-{% set is_public_checked = request.form.get('is_public') == 'on' or (not request.form and (not pattern or pattern.is_public)) %}
+{% set is_public_checked = (request.form.get('is_public') == 'on' or (not request.form and (not pattern or pattern.is_public))) and not is_project_mode %}
 
 <div class="row justify-content-center">
     <div class="col-xl-10">
@@ -21,13 +22,28 @@
             <div class="card-body p-4 p-lg-5">
                 <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
                     <div>
-                        <h2 class="h4 mb-1">{{ '编辑图解' if pattern else '新增图解' }}</h2>
-                        <p class="text-muted mb-0">把图解拆成一条一条的行 / 圈步骤，后面查看时就能逐条勾选进度。</p>
+                        <h2 class="h4 mb-1">
+                            {% if pattern %}
+                                编辑图解
+                            {% elif is_project_mode %}
+                                新建私人项目
+                            {% else %}
+                                新增图解
+                            {% endif %}
+                        </h2>
+                        <p class="text-muted mb-0">
+                            {% if is_project_mode %}
+                                这里创建的是只属于你自己的项目，默认不会进入公开图解馆，创建后会自动加入“我的项目”。
+                            {% else %}
+                                把图解拆成一条一条的行 / 圈步骤，用户保存到“我的项目”后就能逐条勾选自己的进度。
+                            {% endif %}
+                        </p>
                     </div>
                     <span class="badge text-bg-light">{{ '钩针' if current_craft_type == 'crochet' else '棒针' }}</span>
                 </div>
 
                 <form method="POST" enctype="multipart/form-data">
+                    <input type="hidden" name="creation_mode" value="{{ form_mode }}">
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label class="form-label">图解名称 *</label>
@@ -57,17 +73,6 @@
                             </select>
                         </div>
 
-                        <div class="col-md-4">
-                            <label class="form-label">项目状态</label>
-                            <select name="status" class="form-select">
-                                <option value="planned" {% if current_status == 'planned' %}selected{% endif %}>想做</option>
-                                <option value="in_progress" {% if current_status == 'in_progress' %}selected{% endif %}>进行中</option>
-                                <option value="completed" {% if current_status == 'completed' %}selected{% endif %}>已完成</option>
-                                <option value="paused" {% if current_status == 'paused' %}selected{% endif %}>暂停</option>
-                                <option value="abandoned" {% if current_status == 'abandoned' %}selected{% endif %}>放弃</option>
-                            </select>
-                        </div>
-
                         <div class="col-md-6">
                             <label class="form-label">线材信息</label>
                             <input type="text" name="yarn_info" class="form-control" value="{{ current_yarn_info }}">
@@ -88,20 +93,29 @@
                             <input type="text" name="tags" class="form-control" value="{{ current_tags }}" placeholder="gift, spring, flower">
                         </div>
 
-                        <div class="col-12">
-                            <div class="form-check public-toggle">
-                                <input class="form-check-input" type="checkbox" id="is_public" name="is_public" {% if is_public_checked %}checked{% endif %}>
-                                <label class="form-check-label" for="is_public">公开显示在图解馆中</label>
-                                <div class="form-text">勾选后，其他登录用户也能按分类看到这条图解。</div>
+                        {% if is_project_mode %}
+                            <div class="col-12">
+                                <div class="public-toggle">
+                                    <div class="fw-semibold mb-1">私人项目模式</div>
+                                    <div class="form-text mt-0">这个项目默认仅自己可见，不会出现在公开图解馆里；创建完成后会直接进入你的“我的项目”。</div>
+                                </div>
                             </div>
-                        </div>
+                        {% else %}
+                            <div class="col-12">
+                                <div class="form-check public-toggle">
+                                    <input class="form-check-input" type="checkbox" id="is_public" name="is_public" {% if is_public_checked %}checked{% endif %}>
+                                    <label class="form-check-label" for="is_public">公开显示在图解馆中</label>
+                                    <div class="form-text">勾选后，其他登录用户也能按分类看到这条图解，并把它保存到自己的“我的项目”里。</div>
+                                </div>
+                            </div>
+                        {% endif %}
 
                         <div class="col-12">
                             <div class="step-editor-card">
                                 <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
                                     <div>
                                         <h3 class="h5 mb-1">行 / 圈步骤编辑</h3>
-                                        <p class="text-muted mb-0">每一条都单独填写标签和说明，详情页会自动变成可勾选清单。</p>
+                                        <p class="text-muted mb-0">每一条都单独填写标签和说明，用户自己的项目页会自动变成可勾选清单。</p>
                                     </div>
                                     <button type="button" class="btn btn-outline-dark btn-sm" id="addStepButton">+ 新增一步</button>
                                 </div>
@@ -109,7 +123,7 @@
                                 <div class="step-editor-help mb-3">
                                     <div><strong>钩针示例：</strong> `R1` | 环起 6 短针 | 共 6 针</div>
                                     <div><strong>棒针示例：</strong> `第1行` | 正面全下针 | 24 针</div>
-                                    <div class="mt-2"><strong>常用钩针符号：</strong> `X = 短针`，`V = 短针加针`，`A = 短针减针`，`T = 长针`</div>
+                                    <div class="mt-2"><strong>常用钩针符号：</strong> `X = 短针`，`V = 短针加针`，`A = 短针减针`，`T = 中长针`，`F = 长针`，`E = 长长针`</div>
                                     <div class="mt-2"><strong>部分示例：</strong> 可以填 `薯心 / 薯皮 / 身体 / 耳朵 / 袖子`，详情页会自动按部分分组显示。</div>
                                 </div>
 
@@ -190,8 +204,8 @@
                     </div>
 
                     <div class="mt-4 d-flex gap-2">
-                        <button type="submit" class="btn btn-primary">保存图解</button>
-                        <a href="{{ url_for('pattern_list') }}" class="btn btn-outline-secondary">返回</a>
+                        <button type="submit" class="btn btn-primary">{{ '创建私人项目' if is_project_mode and not pattern else '保存图解' }}</button>
+                        <a href="{{ url_for('my_projects') if is_project_mode and not pattern else url_for('pattern_list') }}" class="btn btn-outline-secondary">返回</a>
                     </div>
                 </form>
             </div>
@@ -209,7 +223,7 @@
             </div>
             <div class="col-md-2">
                 <label class="form-label">标签</label>
-                <input type="text" name="step_label[]" class="form-control js-step-label" placeholder="R1">
+                <input type="text" name="step_label[]" class="form-control js-step-label" placeholder="R1" data-auto-number="true">
             </div>
             <div class="col-md-6">
                 <label class="form-label">步骤说明</label>
@@ -234,17 +248,58 @@ document.addEventListener("DOMContentLoaded", function () {
     const craftTypeSelect = document.getElementById("craftTypeSelect");
     const stepRowTemplate = document.getElementById("stepRowTemplate");
 
-    function stepPlaceholder() {
-        return craftTypeSelect.value === "crochet" ? "R" : "第";
+    function generatedLabel(index) {
+        return craftTypeSelect.value === "crochet" ? `R${index}` : `第${index}行`;
     }
 
-    function nextLabel() {
-        const nextNumber = stepRows.querySelectorAll(".step-editor-row").length + 1;
-        return craftTypeSelect.value === "crochet" ? `R${nextNumber}` : `第${nextNumber}行`;
+    function markAutoNumberState(labelInput) {
+        if (!labelInput) {
+            return;
+        }
+
+        const row = labelInput.closest(".step-editor-row");
+        const rowIndex = Array.from(stepRows.querySelectorAll(".step-editor-row")).indexOf(row) + 1;
+        const currentValue = labelInput.value.trim();
+        if (!currentValue) {
+            labelInput.dataset.autoNumber = "true";
+            return;
+        }
+
+        labelInput.dataset.autoNumber = currentValue === generatedLabel(rowIndex) ? "true" : "false";
+    }
+
+    function refreshStepLabels() {
+        stepRows.querySelectorAll(".step-editor-row").forEach((row, index) => {
+            const labelInput = row.querySelector("input[name='step_label[]']");
+            if (!labelInput) {
+                return;
+            }
+
+            const nextValue = generatedLabel(index + 1);
+            labelInput.placeholder = nextValue;
+
+            if (labelInput.dataset.autoNumber === "true" || (!labelInput.value.trim() && !labelInput.dataset.autoNumber)) {
+                labelInput.value = nextValue;
+                labelInput.dataset.autoNumber = "true";
+            }
+        });
     }
 
     function updateButtonLabel() {
         addStepButton.textContent = craftTypeSelect.value === "crochet" ? "+ 新增一圈" : "+ 新增一行";
+    }
+
+    function bindLabelInputs(scope) {
+        scope.querySelectorAll("input[name='step_label[]']").forEach((input) => {
+            markAutoNumberState(input);
+            input.oninput = function () {
+                markAutoNumberState(input);
+            };
+            input.onblur = function () {
+                markAutoNumberState(input);
+                refreshStepLabels();
+            };
+        });
     }
 
     function bindRemoveButtons(scope) {
@@ -256,9 +311,15 @@ document.addEventListener("DOMContentLoaded", function () {
                     currentRow.querySelectorAll("input[type='text'], textarea").forEach((field) => {
                         field.value = "";
                     });
+                    const labelInput = currentRow.querySelector("input[name='step_label[]']");
+                    if (labelInput) {
+                        labelInput.dataset.autoNumber = "true";
+                    }
+                    refreshStepLabels();
                     return;
                 }
                 button.closest(".step-editor-row").remove();
+                refreshStepLabels();
             };
         });
     }
@@ -268,18 +329,24 @@ document.addEventListener("DOMContentLoaded", function () {
         const labelInput = fragment.querySelector(".js-step-label");
         const sectionInput = fragment.querySelector(".step-section-input");
         const previousSectionInput = stepRows.querySelector(".step-editor-row:last-child .step-section-input");
-        labelInput.placeholder = nextLabel();
         if (previousSectionInput) {
             sectionInput.value = previousSectionInput.value;
         }
         stepRows.appendChild(fragment);
+        bindLabelInputs(stepRows);
         bindRemoveButtons(stepRows);
+        refreshStepLabels();
     });
 
-    craftTypeSelect.addEventListener("change", updateButtonLabel);
+    craftTypeSelect.addEventListener("change", function () {
+        updateButtonLabel();
+        refreshStepLabels();
+    });
 
     updateButtonLabel();
+    bindLabelInputs(stepRows);
     bindRemoveButtons(stepRows);
+    refreshStepLabels();
 });
 </script>
 {% endblock %}

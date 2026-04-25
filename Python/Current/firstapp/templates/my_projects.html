@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% block title %}我的项目{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div>
+        <h2 class="mb-1">我的项目</h2>
+        <p class="text-muted mb-0">这里才是你个人的 `想做 / 进行中 / 已完成` 列表。</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="{{ url_for('create_pattern', mode='project') }}" class="btn btn-primary">+ 新建私人项目</a>
+        <a href="{{ url_for('library') }}" class="btn btn-outline-dark">去公开图解馆找图解</a>
+    </div>
+</div>
+
+<form method="GET" class="row g-3 mb-4">
+    <div class="col-md-5">
+        <input type="text" name="search" class="form-control" placeholder="按图解名称搜索" value="{{ search }}">
+    </div>
+    <div class="col-md-3">
+        <select name="status" class="form-select">
+            <option value="">全部状态</option>
+            <option value="planned" {% if status == 'planned' %}selected{% endif %}>想做</option>
+            <option value="in_progress" {% if status == 'in_progress' %}selected{% endif %}>进行中</option>
+            <option value="completed" {% if status == 'completed' %}selected{% endif %}>已完成</option>
+            <option value="paused" {% if status == 'paused' %}selected{% endif %}>暂停</option>
+            <option value="abandoned" {% if status == 'abandoned' %}selected{% endif %}>放弃</option>
+        </select>
+    </div>
+    <div class="col-md-2 d-grid">
+        <button class="btn btn-outline-dark" type="submit">筛选</button>
+    </div>
+    <div class="col-md-2 d-grid">
+        <a href="{{ url_for('my_projects') }}" class="btn btn-outline-secondary">清空</a>
+    </div>
+</form>
+
+<div class="row g-4">
+    {% for project in projects %}
+        <div class="col-md-6 col-xl-4">
+            <div class="card h-100 shadow-sm">
+                {% if project.pattern.image_filename %}
+                    <img src="{{ url_for('uploaded_file', filename=project.pattern.image_filename) }}" class="card-img-top pattern-image" alt="{{ project.pattern.title }}">
+                {% endif %}
+                <div class="card-body">
+                    <h3 class="h5">{{ project.pattern.title }}</h3>
+                    <p class="text-muted mb-2">{{ project.pattern.craft_label() }} · {{ project.pattern.category }}</p>
+                    <p class="small mb-3 d-flex gap-2 flex-wrap">
+                        <span class="badge text-bg-light">{{ project.status_label() }}</span>
+                        <span class="badge text-bg-light">{{ project.pattern.needle_size or '针号未填' }}</span>
+                        <span class="badge {% if project.pattern.is_public %}text-bg-secondary{% else %}text-bg-dark{% endif %}">
+                            {{ '来自公开图解' if project.pattern.is_public else '私人项目' }}
+                        </span>
+                    </p>
+                    <a href="{{ url_for('project_detail', project_id=project.id) }}" class="btn btn-sm btn-primary">打开项目</a>
+                </div>
+            </div>
+        </div>
+    {% else %}
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-body py-5 text-center">
+                    <h3 class="h5">你还没有保存任何项目</h3>
+                    <p class="text-muted mb-3">你可以先自己新建一个私人项目，也可以去公开图解馆挑一条图解保存进来。</p>
+                    <div class="d-flex gap-2 justify-content-center flex-wrap">
+                        <a href="{{ url_for('create_pattern', mode='project') }}" class="btn btn-primary">新建私人项目</a>
+                        <a href="{{ url_for('library') }}" class="btn btn-outline-dark">去公开图解馆</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endfor %}
+</div>
+{% endblock %}

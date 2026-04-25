@@ -5,7 +5,7 @@
     <div>
         <a href="{{ url_for('library') }}" class="small text-decoration-none">返回公开图解馆</a>
         <h2 class="mt-2 mb-1">{{ category_name }}</h2>
-        <p class="text-muted mb-0">这个分类下的公开图解，所有登录用户都可以查看。</p>
+        <p class="text-muted mb-0">这个分类下的公开图解，所有登录用户都可以查看；想记录个人进度时，再把它保存到“我的项目”。</p>
     </div>
 </div>
 
@@ -83,8 +83,13 @@
                     <h3 class="h5">{{ pattern.title }}</h3>
                     <p class="text-muted mb-2">{{ pattern.craft_label() }} · 分享者：{{ pattern.owner.username }}</p>
                     <p class="small mb-3">
-                        <span class="badge text-bg-light">{{ pattern.status_label() }}</span>
-                        <span class="badge text-bg-success">公开</span>
+                        <span class="badge text-bg-light">{{ pattern.difficulty }}</span>
+                        <span class="badge text-bg-light">{{ pattern.needle_size or '针号未填' }}</span>
+                        {% if pattern.id in saved_pattern_ids %}
+                            <span class="badge text-bg-success">已加入我的项目</span>
+                        {% else %}
+                            <span class="badge text-bg-secondary">公开图解</span>
+                        {% endif %}
                     </p>
                     <a href="{{ url_for('pattern_detail', pattern_id=pattern.id) }}" class="btn btn-sm btn-primary">查看详情</a>
                 </div>

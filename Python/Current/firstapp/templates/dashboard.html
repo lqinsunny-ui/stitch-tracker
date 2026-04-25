@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% block title %}仪表盘{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-1">欢迎回来，{{ current_user.username }}</h2>
+        <p class="text-muted mb-0">这里是你的编织项目总览。</p>
+    </div>
+    <a href="{{ url_for('create_pattern') }}" class="btn btn-primary">+ 新增图解</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card metric-card shadow-sm"><div class="card-body"><h3>{{ in_progress }}</h3><p class="mb-0">进行中</p></div></div>
+    </div>
+    <div class="col-md-4">
+        <div class="card metric-card shadow-sm"><div class="card-body"><h3>{{ planned }}</h3><p class="mb-0">想做 / 未开始</p></div></div>
+    </div>
+    <div class="col-md-4">
+        <div class="card metric-card shadow-sm"><div class="card-body"><h3>{{ completed }}</h3><p class="mb-0">已完成</p></div></div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <h3 class="h5 mb-3">最近更新</h3>
+        {% if recent_patterns %}
+            <div class="list-group">
+                {% for pattern in recent_patterns %}
+                    <a href="{{ url_for('pattern_detail', pattern_id=pattern.id) }}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>{{ pattern.title }}</strong>
+                            <div class="small text-muted">{{ pattern.category }} · {{ pattern.get_status_display() if false else pattern.status }}</div>
+                        </div>
+                        <span class="small text-muted">{{ pattern.updated_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                    </a>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="text-muted mb-0">还没有图解，先新增一个吧。</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

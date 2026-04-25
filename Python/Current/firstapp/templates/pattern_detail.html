@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+{% block title %}{{ pattern.title }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-2">
+    <div>
+        <h2 class="mb-1">{{ pattern.title }}</h2>
+        <p class="text-muted mb-0">{{ '钩针' if pattern.craft_type == 'crochet' else '棒针' }} · {{ pattern.category }} · {{ pattern.status }}</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('edit_pattern', pattern_id=pattern.id) }}" class="btn btn-outline-primary">编辑</a>
+        <form method="POST" action="{{ url_for('delete_pattern', pattern_id=pattern.id) }}" onsubmit="return confirm('确定删除这个图解吗？');">
+            <button class="btn btn-outline-danger" type="submit">删除</button>
+        </form>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h3 class="h5 mb-3">基本信息</h3>
+                <ul class="list-unstyled detail-list mb-0">
+                    <li><strong>难度：</strong>{{ pattern.difficulty }}</li>
+                    <li><strong>线材：</strong>{{ pattern.yarn_info or '未填写' }}</li>
+                    <li><strong>针号 / 钩针号：</strong>{{ pattern.needle_size or '未填写' }}</li>
+                    <li><strong>来源：</strong>{{ pattern.source or '未填写' }}</li>
+                    <li><strong>标签：</strong>{% if pattern.tags %}{% for tag in pattern.tags %}<span class="badge text-bg-light me-1">{{ tag.name }}</span>{% endfor %}{% else %}无{% endif %}</li>
+                    <li><strong>备注：</strong>{{ pattern.notes or '无' }}</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h3 class="h5 mb-3">进度历史</h3>
+                {% if pattern.progress_logs %}
+                    <div class="timeline">
+                        {% for log in pattern.progress_logs %}
+                            <div class="timeline-item mb-3 pb-3 border-bottom">
+                                <div class="d-flex justify-content-between">
+                                    <strong>{{ log.percent }}%</strong>
+                                    <span class="small text-muted">{{ log.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                                </div>
+                                <div class="mt-2">{{ log.content }}</div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-muted mb-0">还没有进度记录。</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h3 class="h5 mb-3">当前进度</h3>
+                {% if latest_progress %}
+                    <div class="progress mb-3" role="progressbar">
+                        <div class="progress-bar" style="width: {{ latest_progress.percent }}%">{{ latest_progress.percent }}%</div>
+                    </div>
+                    <p>{{ latest_progress.content }}</p>
+                {% else %}
+                    <p class="text-muted">还没有记录，先添加第一条进度吧。</p>
+                {% endif %}
+                <form method="POST" action="{{ url_for('add_progress', pattern_id=pattern.id) }}">
+                    <div class="mb-3">
+                        <label class="form-label">进度内容</label>
+                        <textarea name="content" class="form-control" rows="3" placeholder="例如：已完成第 12 圈，下次从领口减针开始" required></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">百分比进度</label>
+                        <input type="number" name="percent" min="0" max="100" class="form-control" value="0">
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">更新进度</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h3 class="h5 mb-3">附件</h3>
+                {% if pattern.image_filename %}
+                    <p class="mb-2"><strong>封面图：</strong></p>
+                    <img src="{{ url_for('static', filename='../uploads/' ~ pattern.image_filename) }}" class="img-fluid rounded mb-3" alt="{{ pattern.title }}">
+                {% endif %}
+                {% if pattern.file_filename %}
+                    <a href="{{ url_for('static', filename='../uploads/' ~ pattern.file_filename) }}" class="btn btn-outline-secondary btn-sm" target="_blank">打开图解文件</a>
+                {% else %}
+                    <p class="text-muted mb-0">暂无附件。</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

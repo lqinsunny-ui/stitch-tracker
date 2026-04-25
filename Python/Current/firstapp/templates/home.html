@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% block title %}首页 | 编织图解整理站{% endblock %}
+{% block content %}
+<div class="p-5 mb-4 bg-light rounded-4 shadow-sm">
+    <div class="container-fluid py-4">
+        <h1 class="display-6 fw-bold">整理你的钩织 / 棒针图解</h1>
+        <p class="col-md-9 fs-5">
+            把图解、图片、PDF 和编织进度放在同一个地方，随时查看上次做到哪里。
+        </p>
+        <div class="mt-4">
+            <a href="{{ url_for('register') }}" class="btn btn-primary btn-lg me-2">开始注册</a>
+            <a href="{{ url_for('login') }}" class="btn btn-outline-secondary btn-lg">已有账号，去登录</a>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">图解集中管理</h5>
+                <p class="card-text">按工艺、类型、难度、状态和标签来整理，不怕以后找不到。</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">进度实时记录</h5>
+                <p class="card-text">记录做到第几圈、第几个模块、还有下次开工要注意什么。</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">图片与文件上传</h5>
+                <p class="card-text">支持上传封面图和 PDF 图解，让资料和项目记录放在一起。</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

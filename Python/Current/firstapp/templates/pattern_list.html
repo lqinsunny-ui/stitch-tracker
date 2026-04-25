@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block title %}我的图解{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="mb-0">我的图解</h2>
+    <a href="{{ url_for('create_pattern') }}" class="btn btn-primary">+ 新增图解</a>
+</div>
+
+<form method="GET" class="row g-3 mb-4">
+    <div class="col-md-4">
+        <input type="text" name="search" class="form-control" placeholder="按名称搜索" value="{{ search }}">
+    </div>
+    <div class="col-md-3">
+        <select name="craft_type" class="form-select">
+            <option value="">全部工艺</option>
+            <option value="crochet" {% if craft_type == 'crochet' %}selected{% endif %}>钩针</option>
+            <option value="knitting" {% if craft_type == 'knitting' %}selected{% endif %}>棒针</option>
+        </select>
+    </div>
+    <div class="col-md-3">
+        <select name="status" class="form-select">
+            <option value="">全部状态</option>
+            <option value="planned" {% if status == 'planned' %}selected{% endif %}>想做</option>
+            <option value="in_progress" {% if status == 'in_progress' %}selected{% endif %}>进行中</option>
+            <option value="completed" {% if status == 'completed' %}selected{% endif %}>已完成</option>
+            <option value="paused" {% if status == 'paused' %}selected{% endif %}>暂停</option>
+            <option value="abandoned" {% if status == 'abandoned' %}selected{% endif %}>放弃</option>
+        </select>
+    </div>
+    <div class="col-md-2 d-grid">
+        <button class="btn btn-outline-dark" type="submit">筛选</button>
+    </div>
+</form>
+
+<div class="row g-4">
+    {% for pattern in patterns %}
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 shadow-sm">
+                {% if pattern.image_filename %}
+                    <img src="{{ url_for('static', filename='../uploads/' ~ pattern.image_filename) }}" class="card-img-top pattern-image" alt="{{ pattern.title }}">
+                {% endif %}
+                <div class="card-body">
+                    <h5 class="card-title">{{ pattern.title }}</h5>
+                    <p class="card-text text-muted mb-2">{{ '钩针' if pattern.craft_type == 'crochet' else '棒针' }} · {{ pattern.category }}</p>
+                    <p class="card-text"><span class="badge text-bg-light">{{ pattern.status }}</span></p>
+                    <a href="{{ url_for('pattern_detail', pattern_id=pattern.id) }}" class="btn btn-sm btn-primary">查看详情</a>
+                </div>
+            </div>
+        </div>
+    {% else %}
+        <div class="col-12"><p class="text-muted">还没有符合条件的图解。</p></div>
+    {% endfor %}
+</div>
+{% endblock %}

@@ -2,94 +2,164 @@
 {% block title %}{{ '编辑图解' if pattern else '新增图解' }}{% endblock %}
 
 {% block content %}
+{% set existing_tags = pattern.tags | map(attribute='name') | join(', ') if pattern else '' %}
+{% set current_title = request.form.get('title', pattern.title if pattern else '') %}
+{% set current_category = request.form.get('category', pattern.category if pattern else '') %}
+{% set current_craft_type = request.form.get('craft_type', pattern.craft_type if pattern else 'crochet') %}
+{% set current_difficulty = request.form.get('difficulty', pattern.difficulty if pattern else 'beginner') %}
+{% set current_status = request.form.get('status', pattern.status if pattern else 'planned') %}
+{% set current_yarn_info = request.form.get('yarn_info', pattern.yarn_info if pattern else '') %}
+{% set current_needle_size = request.form.get('needle_size', pattern.needle_size if pattern else '') %}
+{% set current_source = request.form.get('source', pattern.source if pattern else '') %}
+{% set current_tags = request.form.get('tags', existing_tags) %}
+{% set current_notes = request.form.get('notes', pattern.notes if pattern else '') %}
+{% set is_public_checked = request.form.get('is_public') == 'on' or (not request.form and (not pattern or pattern.is_public)) %}
+
 <div class="row justify-content-center">
-    <div class="col-lg-9">
+    <div class="col-xl-10">
         <div class="card shadow-sm">
-            <div class="card-body p-4">
-                <h2 class="h4 mb-4">{{ '编辑图解' if pattern else '新增图解' }}</h2>
+            <div class="card-body p-4 p-lg-5">
+                <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+                    <div>
+                        <h2 class="h4 mb-1">{{ '编辑图解' if pattern else '新增图解' }}</h2>
+                        <p class="text-muted mb-0">把图解拆成一条一条的行 / 圈步骤，后面查看时就能逐条勾选进度。</p>
+                    </div>
+                    <span class="badge text-bg-light">{{ '钩针' if current_craft_type == 'crochet' else '棒针' }}</span>
+                </div>
 
                 <form method="POST" enctype="multipart/form-data">
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label class="form-label">图解名称 *</label>
-                            <input type="text" name="title" class="form-control"
-                                   value="{{ pattern.title if pattern else '' }}" required>
+                            <input type="text" name="title" class="form-control" value="{{ current_title }}" required>
                         </div>
 
                         <div class="col-md-6">
                             <label class="form-label">成品分类 *</label>
-                            <input type="text" name="category" class="form-control"
-                                   value="{{ pattern.category if pattern else '' }}"
-                                   placeholder="围巾 / 帽子 / 玩偶" required>
+                            <input type="text" name="category" class="form-control" value="{{ current_category }}" placeholder="围巾 / 帽子 / 玩偶" required>
                         </div>
 
                         <div class="col-md-4">
                             <label class="form-label">工艺类型</label>
-                            <select name="craft_type" class="form-select">
-                                <option value="crochet" {% if not pattern or pattern.craft_type == 'crochet' %}selected{% endif %}>钩针</option>
-                                <option value="knitting" {% if pattern and pattern.craft_type == 'knitting' %}selected{% endif %}>棒针</option>
+                            <select name="craft_type" class="form-select" id="craftTypeSelect">
+                                <option value="crochet" {% if current_craft_type == 'crochet' %}selected{% endif %}>钩针</option>
+                                <option value="knitting" {% if current_craft_type == 'knitting' %}selected{% endif %}>棒针</option>
                             </select>
                         </div>
 
                         <div class="col-md-4">
                             <label class="form-label">难度</label>
                             <select name="difficulty" class="form-select">
-                                <option value="beginner" {% if not pattern or pattern.difficulty == 'beginner' %}selected{% endif %}>入门</option>
-                                <option value="easy" {% if pattern and pattern.difficulty == 'easy' %}selected{% endif %}>简单</option>
-                                <option value="medium" {% if pattern and pattern.difficulty == 'medium' %}selected{% endif %}>中级</option>
-                                <option value="advanced" {% if pattern and pattern.difficulty == 'advanced' %}selected{% endif %}>高级</option>
+                                <option value="beginner" {% if current_difficulty == 'beginner' %}selected{% endif %}>入门</option>
+                                <option value="easy" {% if current_difficulty == 'easy' %}selected{% endif %}>简单</option>
+                                <option value="medium" {% if current_difficulty == 'medium' %}selected{% endif %}>中级</option>
+                                <option value="advanced" {% if current_difficulty == 'advanced' %}selected{% endif %}>高级</option>
                             </select>
                         </div>
 
                         <div class="col-md-4">
                             <label class="form-label">项目状态</label>
                             <select name="status" class="form-select">
-                                <option value="planned" {% if not pattern or pattern.status == 'planned' %}selected{% endif %}>想做</option>
-                                <option value="in_progress" {% if pattern and pattern.status == 'in_progress' %}selected{% endif %}>进行中</option>
-                                <option value="completed" {% if pattern and pattern.status == 'completed' %}selected{% endif %}>已完成</option>
-                                <option value="paused" {% if pattern and pattern.status == 'paused' %}selected{% endif %}>暂停</option>
-                                <option value="abandoned" {% if pattern and pattern.status == 'abandoned' %}selected{% endif %}>放弃</option>
+                                <option value="planned" {% if current_status == 'planned' %}selected{% endif %}>想做</option>
+                                <option value="in_progress" {% if current_status == 'in_progress' %}selected{% endif %}>进行中</option>
+                                <option value="completed" {% if current_status == 'completed' %}selected{% endif %}>已完成</option>
+                                <option value="paused" {% if current_status == 'paused' %}selected{% endif %}>暂停</option>
+                                <option value="abandoned" {% if current_status == 'abandoned' %}selected{% endif %}>放弃</option>
                             </select>
                         </div>
 
                         <div class="col-md-6">
                             <label class="form-label">线材信息</label>
-                            <input type="text" name="yarn_info" class="form-control"
-                                   value="{{ pattern.yarn_info if pattern else '' }}">
+                            <input type="text" name="yarn_info" class="form-control" value="{{ current_yarn_info }}">
                         </div>
 
                         <div class="col-md-6">
                             <label class="form-label">针号 / 钩针号</label>
-                            <input type="text" name="needle_size" class="form-control"
-                                   value="{{ pattern.needle_size if pattern else '' }}">
+                            <input type="text" name="needle_size" class="form-control" value="{{ current_needle_size }}">
                         </div>
 
                         <div class="col-12">
                             <label class="form-label">来源</label>
-                            <input type="text" name="source" class="form-control"
-                                   value="{{ pattern.source if pattern else '' }}">
+                            <input type="text" name="source" class="form-control" value="{{ current_source }}">
                         </div>
 
                         <div class="col-12">
                             <label class="form-label">标签（英文逗号分隔）</label>
-                            <input type="text" name="tags" class="form-control"
-                                   value="{% if pattern %}{{ pattern.tags | map(attribute='name') | join(', ') }}{% endif %}"
-                                   placeholder="gift, spring, flower">
+                            <input type="text" name="tags" class="form-control" value="{{ current_tags }}" placeholder="gift, spring, flower">
                         </div>
 
                         <div class="col-12">
                             <div class="form-check public-toggle">
-                                <input
-                                    class="form-check-input"
-                                    type="checkbox"
-                                    id="is_public"
-                                    name="is_public"
-                                    {% if not pattern or pattern.is_public %}checked{% endif %}
-                                >
-                                <label class="form-check-label" for="is_public">
-                                    公开显示在图解馆中
-                                </label>
+                                <input class="form-check-input" type="checkbox" id="is_public" name="is_public" {% if is_public_checked %}checked{% endif %}>
+                                <label class="form-check-label" for="is_public">公开显示在图解馆中</label>
                                 <div class="form-text">勾选后，其他登录用户也能按分类看到这条图解。</div>
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <div class="step-editor-card">
+                                <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
+                                    <div>
+                                        <h3 class="h5 mb-1">行 / 圈步骤编辑</h3>
+                                        <p class="text-muted mb-0">每一条都单独填写标签和说明，详情页会自动变成可勾选清单。</p>
+                                    </div>
+                                    <button type="button" class="btn btn-outline-dark btn-sm" id="addStepButton">+ 新增一步</button>
+                                </div>
+
+                                <div class="step-editor-help mb-3">
+                                    <div><strong>钩针示例：</strong> `R1` | 环起 6 短针 | 共 6 针</div>
+                                    <div><strong>棒针示例：</strong> `第1行` | 正面全下针 | 24 针</div>
+                                </div>
+
+                                <div id="stepRows" class="d-flex flex-column gap-3">
+                                    {% if step_rows %}
+                                        {% for step in step_rows %}
+                                            <div class="step-editor-row">
+                                                <input type="hidden" name="step_id[]" value="{{ step.id or '' }}">
+                                                <div class="row g-3 align-items-start">
+                                                    <div class="col-md-2">
+                                                        <label class="form-label">标签</label>
+                                                        <input type="text" name="step_label[]" class="form-control" value="{{ step.step_label or '' }}" placeholder="{{ 'R1' if current_craft_type == 'crochet' else '第1行' }}">
+                                                    </div>
+                                                    <div class="col-md-7">
+                                                        <label class="form-label">步骤说明</label>
+                                                        <textarea name="step_instruction[]" class="form-control" rows="2" placeholder="这一圈 / 这一行具体怎么织">{{ step.instruction or '' }}</textarea>
+                                                    </div>
+                                                    <div class="col-md-2">
+                                                        <label class="form-label">针数 / 备注</label>
+                                                        <input type="text" name="step_stitch_count[]" class="form-control" value="{{ step.stitch_count or '' }}" placeholder="共18针">
+                                                    </div>
+                                                    <div class="col-md-1 d-grid">
+                                                        <label class="form-label d-none d-md-block">&nbsp;</label>
+                                                        <button type="button" class="btn btn-outline-danger remove-step-button">删</button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        {% endfor %}
+                                    {% else %}
+                                        <div class="step-editor-row">
+                                            <input type="hidden" name="step_id[]" value="">
+                                            <div class="row g-3 align-items-start">
+                                                <div class="col-md-2">
+                                                    <label class="form-label">标签</label>
+                                                    <input type="text" name="step_label[]" class="form-control" placeholder="{{ 'R1' if current_craft_type == 'crochet' else '第1行' }}">
+                                                </div>
+                                                <div class="col-md-7">
+                                                    <label class="form-label">步骤说明</label>
+                                                    <textarea name="step_instruction[]" class="form-control" rows="2" placeholder="这一圈 / 这一行具体怎么织"></textarea>
+                                                </div>
+                                                <div class="col-md-2">
+                                                    <label class="form-label">针数 / 备注</label>
+                                                    <input type="text" name="step_stitch_count[]" class="form-control" placeholder="共18针">
+                                                </div>
+                                                <div class="col-md-1 d-grid">
+                                                    <label class="form-label d-none d-md-block">&nbsp;</label>
+                                                    <button type="button" class="btn btn-outline-danger remove-step-button">删</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    {% endif %}
+                                </div>
                             </div>
                         </div>
 
@@ -104,13 +174,13 @@
                         </div>
 
                         <div class="col-12">
-                            <label class="form-label">备注</label>
-                            <textarea name="notes" class="form-control" rows="4">{% if pattern %}{{ pattern.notes }}{% endif %}</textarea>
+                            <label class="form-label">补充备注</label>
+                            <textarea name="notes" class="form-control" rows="4">{{ current_notes }}</textarea>
                         </div>
                     </div>
 
                     <div class="mt-4 d-flex gap-2">
-                        <button type="submit" class="btn btn-primary">保存</button>
+                        <button type="submit" class="btn btn-primary">保存图解</button>
                         <a href="{{ url_for('pattern_list') }}" class="btn btn-outline-secondary">返回</a>
                     </div>
                 </form>
@@ -118,4 +188,79 @@
         </div>
     </div>
 </div>
+
+<template id="stepRowTemplate">
+    <div class="step-editor-row">
+        <input type="hidden" name="step_id[]" value="">
+        <div class="row g-3 align-items-start">
+            <div class="col-md-2">
+                <label class="form-label">标签</label>
+                <input type="text" name="step_label[]" class="form-control js-step-label" placeholder="R1">
+            </div>
+            <div class="col-md-7">
+                <label class="form-label">步骤说明</label>
+                <textarea name="step_instruction[]" class="form-control" rows="2" placeholder="这一圈 / 这一行具体怎么织"></textarea>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">针数 / 备注</label>
+                <input type="text" name="step_stitch_count[]" class="form-control" placeholder="共18针">
+            </div>
+            <div class="col-md-1 d-grid">
+                <label class="form-label d-none d-md-block">&nbsp;</label>
+                <button type="button" class="btn btn-outline-danger remove-step-button">删</button>
+            </div>
+        </div>
+    </div>
+</template>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const stepRows = document.getElementById("stepRows");
+    const addStepButton = document.getElementById("addStepButton");
+    const craftTypeSelect = document.getElementById("craftTypeSelect");
+    const stepRowTemplate = document.getElementById("stepRowTemplate");
+
+    function stepPlaceholder() {
+        return craftTypeSelect.value === "crochet" ? "R" : "第";
+    }
+
+    function nextLabel() {
+        const nextNumber = stepRows.querySelectorAll(".step-editor-row").length + 1;
+        return craftTypeSelect.value === "crochet" ? `R${nextNumber}` : `第${nextNumber}行`;
+    }
+
+    function updateButtonLabel() {
+        addStepButton.textContent = craftTypeSelect.value === "crochet" ? "+ 新增一圈" : "+ 新增一行";
+    }
+
+    function bindRemoveButtons(scope) {
+        scope.querySelectorAll(".remove-step-button").forEach((button) => {
+            button.onclick = function () {
+                const rows = stepRows.querySelectorAll(".step-editor-row");
+                if (rows.length === 1) {
+                    const currentRow = button.closest(".step-editor-row");
+                    currentRow.querySelectorAll("input[type='text'], textarea").forEach((field) => {
+                        field.value = "";
+                    });
+                    return;
+                }
+                button.closest(".step-editor-row").remove();
+            };
+        });
+    }
+
+    addStepButton.addEventListener("click", function () {
+        const fragment = stepRowTemplate.content.cloneNode(true);
+        const labelInput = fragment.querySelector(".js-step-label");
+        labelInput.placeholder = nextLabel();
+        stepRows.appendChild(fragment);
+        bindRemoveButtons(stepRows);
+    });
+
+    craftTypeSelect.addEventListener("change", updateButtonLabel);
+
+    updateButtonLabel();
+    bindRemoveButtons(stepRows);
+});
+</script>
 {% endblock %}

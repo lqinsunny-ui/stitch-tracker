@@ -48,3 +48,80 @@ body {
     border-radius: 12px;
     padding: 1rem;
 }
+
+.step-editor-card {
+    background: #fffaf0;
+    border: 1px solid #f0dfb8;
+    border-radius: 18px;
+    padding: 1.25rem;
+}
+
+.step-editor-help {
+    background: rgba(255, 255, 255, 0.7);
+    border-radius: 12px;
+    color: #6c757d;
+    font-size: 0.92rem;
+    padding: 0.85rem 1rem;
+}
+
+.step-editor-row {
+    background: #fff;
+    border: 1px solid #eadfca;
+    border-radius: 14px;
+    padding: 1rem;
+}
+
+.step-checklist {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+}
+
+.step-checklist-item {
+    align-items: flex-start;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    display: flex;
+    gap: 0.9rem;
+    padding: 1rem;
+    transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.step-checklist-item.is-complete {
+    background: #f1fbf5;
+    border-color: #bfe2cb;
+}
+
+.step-toggle-form {
+    margin-top: 0.15rem;
+}
+
+.step-toggle-checkbox {
+    cursor: pointer;
+    height: 1.2rem;
+    width: 1.2rem;
+}
+
+.step-label-badge {
+    background: #1f3c88;
+    border-radius: 999px;
+    color: #fff;
+    display: inline-block;
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 0.35rem 0.75rem;
+}
+
+.step-instruction-text {
+    color: #223;
+    line-height: 1.65;
+    white-space: pre-wrap;
+}
+
+.next-step-card {
+    background: #fff8ec;
+    border: 1px solid #eed9ac;
+    border-radius: 14px;
+    padding: 0.9rem 1rem;
+}

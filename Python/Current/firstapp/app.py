@@ -56,6 +56,12 @@ class User(UserMixin, db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     patterns = db.relationship("Pattern", backref="owner", lazy=True, cascade="all, delete-orphan")
+    step_completions = db.relationship(
+        "UserStepCompletion",
+        backref="user",
+        lazy=True,
+        cascade="all, delete-orphan",
+    )
 
     @property
     def is_admin(self) -> bool:
@@ -91,6 +97,13 @@ class Pattern(db.Model):
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     tags = db.relationship("Tag", secondary=pattern_tags, lazy="subquery", backref=db.backref("patterns", lazy=True))
+    steps = db.relationship(
+        "PatternStep",
+        backref="pattern",
+        lazy=True,
+        cascade="all, delete-orphan",
+        order_by="PatternStep.sort_order",
+    )
     progress_logs = db.relationship(
         "ProgressLog",
         backref="pattern",
@@ -110,6 +123,36 @@ class Pattern(db.Model):
 
     def can_manage(self, user):
         return user.is_authenticated and getattr(user, "is_admin", False)
+
+    def step_term(self):
+        return "圈" if self.craft_type == "crochet" else "行"
+
+
+class PatternStep(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    pattern_id = db.Column(db.Integer, db.ForeignKey("pattern.id"), nullable=False)
+    sort_order = db.Column(db.Integer, nullable=False, default=1)
+    step_label = db.Column(db.String(50), nullable=False)
+    instruction = db.Column(db.Text, nullable=False)
+    stitch_count = db.Column(db.String(80))
+
+    completions = db.relationship(
+        "UserStepCompletion",
+        backref="step",
+        lazy=True,
+        cascade="all, delete-orphan",
+    )
+
+
+class UserStepCompletion(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    pattern_step_id = db.Column(db.Integer, db.ForeignKey("pattern_step.id"), nullable=False)
+    completed_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+    __table_args__ = (
+        db.UniqueConstraint("user_id", "pattern_step_id", name="uq_user_step_completion"),
+    )
 
 
 class ProgressLog(db.Model):    
@@ -203,6 +246,92 @@ def build_library_sections(patterns):
             }
         )
     return sections
+
+
+def parse_step_rows(form_data):
+    step_ids = form_data.getlist("step_id[]")
+    labels = form_data.getlist("step_label[]")
+    instructions = form_data.getlist("step_instruction[]")
+    stitch_counts = form_data.getlist("step_stitch_count[]")
+
+    rows = []
+    for step_id, label, instruction, stitch_count in zip(step_ids, labels, instructions, stitch_counts):
+        clean_label = label.strip()
+        clean_instruction = instruction.strip()
+        clean_stitch_count = stitch_count.strip()
+
+        if not clean_label and not clean_instruction and not clean_stitch_count:
+            continue
+
+        rows.append(
+            {
+                "id": step_id.strip(),
+                "step_label": clean_label,
+                "instruction": clean_instruction,
+                "stitch_count": clean_stitch_count,
+            }
+        )
+
+    return rows
+
+
+def validate_step_rows(step_rows):
+    if not step_rows:
+        return "请至少填写一条图解步骤。"
+
+    for index, row in enumerate(step_rows, start=1):
+        if not row["step_label"] or not row["instruction"]:
+            return f"第 {index} 条步骤需要同时填写标签和说明。"
+
+    return None
+
+
+def sync_pattern_steps(pattern, step_rows):
+    existing_steps = {str(step.id): step for step in pattern.steps}
+    retained_steps = []
+
+    for order, row in enumerate(step_rows, start=1):
+        step = existing_steps.get(row["id"])
+        if not step:
+            step = PatternStep(pattern=pattern)
+            db.session.add(step)
+
+        step.sort_order = order
+        step.step_label = row["step_label"]
+        step.instruction = row["instruction"]
+        step.stitch_count = row["stitch_count"] or None
+        retained_steps.append(step)
+
+    for step in list(pattern.steps):
+        if step not in retained_steps:
+            db.session.delete(step)
+
+
+def get_completed_step_ids(pattern, user):
+    if not user.is_authenticated or not pattern.steps:
+        return set()
+
+    step_ids = [step.id for step in pattern.steps]
+    completions = UserStepCompletion.query.filter(
+        UserStepCompletion.user_id == user.id,
+        UserStepCompletion.pattern_step_id.in_(step_ids),
+    ).all()
+    return {completion.pattern_step_id for completion in completions}
+
+
+def build_step_progress_summary(pattern, completed_step_ids):
+    total_steps = len(pattern.steps)
+    completed_count = sum(1 for step in pattern.steps if step.id in completed_step_ids)
+    percent = int((completed_count / total_steps) * 100) if total_steps else 0
+    next_step = next((step for step in pattern.steps if step.id not in completed_step_ids), None)
+
+    return {
+        "total_steps": total_steps,
+        "completed_count": completed_count,
+        "percent": percent,
+        "next_step": next_step,
+        "is_complete": bool(total_steps) and completed_count == total_steps,
+    }
 
 @app.route("/")
 def home():
@@ -385,10 +514,15 @@ def create_pattern():
         notes = request.form.get("notes", "").strip()
         tags_text = request.form.get("tags", "").strip()
         is_public = parse_public_checkbox()
+        step_rows = parse_step_rows(request.form)
 
         if not title or not category:
             flash("图解名称和成品分类是必填项。", "danger")
             return render_template("pattern_form.html", pattern=None)
+        step_error = validate_step_rows(step_rows)
+        if step_error:
+            flash(step_error, "danger")
+            return render_template("pattern_form.html", pattern=None, step_rows=step_rows)
 
         image_filename = save_uploaded_file(request.files.get("image"), prefix="img_")
         file_filename = save_uploaded_file(request.files.get("pattern_file"), prefix="file_")
@@ -416,11 +550,12 @@ def create_pattern():
             pattern.tags.append(tag)
 
         db.session.add(pattern)
+        sync_pattern_steps(pattern, step_rows)
         db.session.commit()
         flash("图解已新增。", "success")
         return redirect(url_for("pattern_detail", pattern_id=pattern.id))
 
-    return render_template("pattern_form.html", pattern=None)
+    return render_template("pattern_form.html", pattern=None, step_rows=[])
 
 @app.route("/patterns/<int:pattern_id>")
 @login_required
@@ -429,7 +564,15 @@ def pattern_detail(pattern_id):
     if not pattern.is_public and pattern.user_id != current_user.id:
         abort(403)
     latest_progress = pattern.progress_logs[0] if pattern.progress_logs else None
-    return render_template("pattern_detail.html", pattern=pattern, latest_progress=latest_progress)
+    completed_step_ids = get_completed_step_ids(pattern, current_user)
+    progress_summary = build_step_progress_summary(pattern, completed_step_ids)
+    return render_template(
+        "pattern_detail.html",
+        pattern=pattern,
+        latest_progress=latest_progress,
+        completed_step_ids=completed_step_ids,
+        progress_summary=progress_summary,
+    )
 
 
 @app.route("/patterns/<int:pattern_id>/edit", methods=["GET", "POST"])
@@ -449,6 +592,12 @@ def edit_pattern(pattern_id):
         pattern.status = request.form.get("status", "planned")
         pattern.notes = request.form.get("notes", "").strip()
         pattern.is_public = parse_public_checkbox()
+        step_rows = parse_step_rows(request.form)
+
+        step_error = validate_step_rows(step_rows)
+        if step_error:
+            flash(step_error, "danger")
+            return render_template("pattern_form.html", pattern=pattern, step_rows=step_rows)
 
         new_image = save_uploaded_file(request.files.get("image"), prefix="img_")
         new_file = save_uploaded_file(request.files.get("pattern_file"), prefix="file_")
@@ -465,11 +614,12 @@ def edit_pattern(pattern_id):
                 tag = Tag(name=raw_tag)
             pattern.tags.append(tag)
 
+        sync_pattern_steps(pattern, step_rows)
         db.session.commit()
         flash("图解已更新。", "success")
         return redirect(url_for("pattern_detail", pattern_id=pattern.id))
 
-    return render_template("pattern_form.html", pattern=pattern)
+    return render_template("pattern_form.html", pattern=pattern, step_rows=pattern.steps)
 
 
 @app.route("/patterns/<int:pattern_id>/delete", methods=["POST"])
@@ -481,6 +631,53 @@ def delete_pattern(pattern_id):
     db.session.commit()
     flash("图解已删除。", "info")
     return redirect(url_for("pattern_list"))
+
+
+@app.route("/patterns/<int:pattern_id>/steps/<int:step_id>/toggle", methods=["POST"])
+@login_required
+def toggle_step_completion(pattern_id, step_id):
+    pattern = Pattern.query.get_or_404(pattern_id)
+    if not pattern.is_public and pattern.user_id != current_user.id:
+        abort(403)
+
+    step = PatternStep.query.filter_by(id=step_id, pattern_id=pattern.id).first_or_404()
+    should_complete = request.form.get("completed") == "1"
+    completion = UserStepCompletion.query.filter_by(
+        user_id=current_user.id,
+        pattern_step_id=step.id,
+    ).first()
+
+    if should_complete and not completion:
+        db.session.add(
+            UserStepCompletion(
+                user_id=current_user.id,
+                pattern_step_id=step.id,
+            )
+        )
+    elif not should_complete and completion:
+        db.session.delete(completion)
+
+    db.session.commit()
+    return redirect(url_for("pattern_detail", pattern_id=pattern.id) + "#step-checklist")
+
+
+@app.route("/patterns/<int:pattern_id>/steps/reset", methods=["POST"])
+@login_required
+def reset_step_completion(pattern_id):
+    pattern = Pattern.query.get_or_404(pattern_id)
+    if not pattern.is_public and pattern.user_id != current_user.id:
+        abort(403)
+
+    step_ids = [step.id for step in pattern.steps]
+    if step_ids:
+        UserStepCompletion.query.filter(
+            UserStepCompletion.user_id == current_user.id,
+            UserStepCompletion.pattern_step_id.in_(step_ids),
+        ).delete(synchronize_session=False)
+        db.session.commit()
+
+    flash("你的勾选进度已经重置。", "info")
+    return redirect(url_for("pattern_detail", pattern_id=pattern.id) + "#step-checklist")
 
 
 @app.route("/patterns/<int:pattern_id>/progress", methods=["POST"])

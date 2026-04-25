@@ -22,6 +22,56 @@
     </div>
 </form>
 
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
+            <div>
+                <h3 class="h5 mb-1">这一页的符号对照</h3>
+                <p class="text-muted mb-0">公开图解里常见的针法符号和缩写，先对照一下再看步骤会更直观。</p>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            {% if not craft_type or craft_type == 'crochet' %}
+                <div class="col-lg-6">
+                    <div class="legend-panel">
+                        <h4 class="h6 mb-3">钩针常用符号</h4>
+                        <div class="legend-grid">
+                            {% for item in symbol_legends.crochet %}
+                                <div class="legend-item">
+                                    <div class="legend-symbol">{{ item.symbol }}</div>
+                                    <div>
+                                        <div class="fw-semibold">{{ item.zh }}</div>
+                                        <div class="small text-muted">{{ item.en }}</div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+            {% if not craft_type or craft_type == 'knitting' %}
+                <div class="col-lg-6">
+                    <div class="legend-panel">
+                        <h4 class="h6 mb-3">棒针常用缩写</h4>
+                        <div class="legend-grid">
+                            {% for item in symbol_legends.knitting %}
+                                <div class="legend-item">
+                                    <div class="legend-symbol">{{ item.symbol }}</div>
+                                    <div>
+                                        <div class="fw-semibold">{{ item.zh }}</div>
+                                        <div class="small text-muted">{{ item.en }}</div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
 <div class="row g-4">
     {% for pattern in patterns %}
         <div class="col-md-6 col-xl-4">

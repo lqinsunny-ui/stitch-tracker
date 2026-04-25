@@ -150,6 +150,24 @@
             </div>
         </div>
 
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h3 class="h5 mb-3">符号对照</h3>
+                {% set current_legend = symbol_legends[pattern.craft_type] %}
+                <div class="legend-grid compact-legend-grid">
+                    {% for item in current_legend %}
+                        <div class="legend-item compact-legend-item">
+                            <div class="legend-symbol">{{ item.symbol }}</div>
+                            <div>
+                                <div class="fw-semibold">{{ item.zh }}</div>
+                                <div class="small text-muted">{{ item.en }}</div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
         <div class="card shadow-sm">
             <div class="card-body">
                 <h3 class="h5 mb-3">附件</h3>

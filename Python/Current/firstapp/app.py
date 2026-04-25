@@ -28,6 +28,51 @@ STATUS_LABELS = {
     "paused": "暂停",
     "abandoned": "放弃",
 }
+SYMBOL_LEGENDS = {
+    "crochet": [
+        {"symbol": "MR", "zh": "环起 / 魔术环", "en": "magic ring / magic circle", "note": "玩偶和圆形起针最常见"},
+        {"symbol": "R / RN", "zh": "第几圈", "en": "round / round number", "note": "例如 R1、R2、R15"},
+        {"symbol": "X", "zh": "短针", "en": "single crochet (sc)", "note": "最常见基础针法"},
+        {"symbol": "V", "zh": "短针加针", "en": "single crochet increase (inc)", "note": "1 针里钩 2 个短针"},
+        {"symbol": "A", "zh": "短针减针", "en": "single crochet decrease (dec)", "note": "把 2 针并成 1 针"},
+        {"symbol": "W", "zh": "短针 3 加针", "en": "3 single crochets in 1 stitch", "note": "1 针里钩 3 个短针"},
+        {"symbol": "M", "zh": "短针 3 并 1", "en": "single crochet 3 together", "note": "3 针并成 1 针"},
+        {"symbol": "T", "zh": "长针", "en": "double crochet (dc)", "note": "常见柱状针法"},
+        {"symbol": "F", "zh": "中长针", "en": "half double crochet (hdc)", "note": "高度介于短针和长针之间"},
+        {"symbol": "TR", "zh": "长长针", "en": "treble crochet (tr)", "note": "比长针更高的柱状针"},
+        {"symbol": "DTR", "zh": "双长长针", "en": "double treble crochet (dtr)", "note": "更高的延伸柱状针"},
+        {"symbol": "CH", "zh": "锁针 / 辫子针", "en": "chain (ch)", "note": "起针、连接或空隙常用"},
+        {"symbol": "SL", "zh": "引拔针", "en": "slip stitch (sl st)", "note": "连接、收尾或移动位置"},
+        {"symbol": "K", "zh": "翻面 / 翻转片钩", "en": "turn the work", "note": "部分中文片钩图解会这样写，本次烤红薯图解也有用到"},
+        {"symbol": "BLO", "zh": "只钩后半针", "en": "back loop only", "note": "常用来做折痕或边缘层次"},
+        {"symbol": "FLO", "zh": "只钩前半针", "en": "front loop only", "note": "常用来做层次或留外圈"},
+        {"symbol": "REP", "zh": "重复", "en": "repeat", "note": "按指定区间反复钩织"},
+        {"symbol": "( ) × n", "zh": "括号内容重复 n 次", "en": "repeat the bracketed stitches n times", "note": "例如 3(x, v)"},
+        {"symbol": "* * × n", "zh": "星号内容重复 n 次", "en": "repeat from * to * n times", "note": "英文图解里很常见"},
+        {"symbol": "首位相连", "zh": "首尾连接", "en": "join to the first stitch", "note": "常与引拔针一起出现"},
+    ],
+    "knitting": [
+        {"symbol": "RS", "zh": "正面", "en": "right side", "note": "编织物的外侧 / 正面"},
+        {"symbol": "WS", "zh": "反面", "en": "wrong side", "note": "编织物的里侧 / 反面"},
+        {"symbol": "CO", "zh": "起针", "en": "cast on", "note": "开始织之前先起针"},
+        {"symbol": "BO", "zh": "收针", "en": "bind off / cast off", "note": "结束时收边"},
+        {"symbol": "K", "zh": "下针", "en": "knit", "note": "棒针最基础针法"},
+        {"symbol": "P", "zh": "上针", "en": "purl", "note": "与下针配合形成花样"},
+        {"symbol": "YO", "zh": "加针 / 空加针", "en": "yarn over", "note": "常用于镂空花样"},
+        {"symbol": "K2TOG", "zh": "2 并 1 下针", "en": "knit 2 together", "note": "右上并针"},
+        {"symbol": "SSK", "zh": "左上并针", "en": "slip, slip, knit", "note": "左倾减针"},
+        {"symbol": "P2TOG", "zh": "2 并 1 上针", "en": "purl 2 together", "note": "上针减针"},
+        {"symbol": "M1L", "zh": "左加针", "en": "make one left", "note": "左倾加针"},
+        {"symbol": "M1R", "zh": "右加针", "en": "make one right", "note": "右倾加针"},
+        {"symbol": "SL", "zh": "滑针", "en": "slip stitch", "note": "不织直接移到右针"},
+        {"symbol": "PM", "zh": "放记号扣", "en": "place marker", "note": "标记位置"},
+        {"symbol": "SM", "zh": "滑过记号扣", "en": "slip marker", "note": "继续下一段花样前常用"},
+        {"symbol": "C4F", "zh": "4 针麻花前交叉", "en": "cable 4 front", "note": "麻花针常用写法"},
+        {"symbol": "C4B", "zh": "4 针麻花后交叉", "en": "cable 4 back", "note": "与前交叉相对"},
+        {"symbol": "REP", "zh": "重复", "en": "repeat", "note": "按指定区间重复花样"},
+        {"symbol": "( ) × n", "zh": "括号内容重复 n 次", "en": "repeat the bracketed stitches n times", "note": "结构化棒针描述里也常见"},
+    ],
+}
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = "change-this-secret-key"
@@ -716,6 +761,7 @@ def inject_now():
         "craft_type_labels": CRAFT_TYPE_LABELS,
         "status_labels": STATUS_LABELS,
         "admin_email": ADMIN_EMAIL,
+        "symbol_legends": SYMBOL_LEGENDS,
     }
 
 

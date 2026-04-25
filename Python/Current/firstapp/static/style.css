@@ -125,3 +125,48 @@ body {
     border-radius: 14px;
     padding: 0.9rem 1rem;
 }
+
+.legend-panel {
+    background: #f9fbff;
+    border: 1px solid #dbe7ff;
+    border-radius: 16px;
+    padding: 1rem;
+}
+
+.legend-grid {
+    display: grid;
+    gap: 0.85rem;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.legend-item {
+    align-items: flex-start;
+    background: #fff;
+    border: 1px solid #e8eef7;
+    border-radius: 14px;
+    display: flex;
+    gap: 0.9rem;
+    padding: 0.9rem 1rem;
+}
+
+.legend-symbol {
+    align-items: center;
+    background: #17386d;
+    border-radius: 12px;
+    color: #fff;
+    display: inline-flex;
+    font-size: 1rem;
+    font-weight: 700;
+    justify-content: center;
+    min-height: 2.4rem;
+    min-width: 2.9rem;
+    padding: 0.2rem 0.6rem;
+}
+
+.compact-legend-grid {
+    grid-template-columns: 1fr;
+}
+
+.compact-legend-item {
+    padding: 0.8rem 0.9rem;
+}

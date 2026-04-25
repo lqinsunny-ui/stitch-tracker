@@ -30,6 +30,57 @@
     </div>
 </form>
 
+<div class="card shadow-sm mb-5">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
+            <div>
+                <h3 class="h5 mb-1">公开图解符号对照表</h3>
+                <p class="text-muted mb-0">先看懂符号再看图解会顺很多。钩针这套里已经包含你要的 `X = 短针`、`V = 短针加针`、`T = 长针`。</p>
+            </div>
+        </div>
+        <div class="row g-4">
+            {% if not craft_type or craft_type == 'crochet' %}
+                <div class="col-lg-6">
+                    <div class="legend-panel">
+                        <h4 class="h6 mb-3">钩针常用符号</h4>
+                        <div class="legend-grid">
+                            {% for item in symbol_legends.crochet %}
+                                <div class="legend-item">
+                                    <div class="legend-symbol">{{ item.symbol }}</div>
+                                    <div>
+                                        <div class="fw-semibold">{{ item.zh }}</div>
+                                        <div class="small text-muted">{{ item.en }}</div>
+                                        <div class="small text-muted">{{ item.note }}</div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+            {% if not craft_type or craft_type == 'knitting' %}
+                <div class="col-lg-6">
+                    <div class="legend-panel">
+                        <h4 class="h6 mb-3">棒针常用缩写</h4>
+                        <div class="legend-grid">
+                            {% for item in symbol_legends.knitting %}
+                                <div class="legend-item">
+                                    <div class="legend-symbol">{{ item.symbol }}</div>
+                                    <div>
+                                        <div class="fw-semibold">{{ item.zh }}</div>
+                                        <div class="small text-muted">{{ item.en }}</div>
+                                        <div class="small text-muted">{{ item.note }}</div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
 {% if sections %}
     <div class="row g-3 mb-5">
         {% for section in sections %}

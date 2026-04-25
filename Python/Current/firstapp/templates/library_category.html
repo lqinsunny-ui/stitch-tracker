@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block title %}{{ category_name }} | 公开图解馆{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-3">
+    <div>
+        <a href="{{ url_for('library') }}" class="small text-decoration-none">返回公开图解馆</a>
+        <h2 class="mt-2 mb-1">{{ category_name }}</h2>
+        <p class="text-muted mb-0">这个分类下的公开图解，所有登录用户都可以查看。</p>
+    </div>
+</div>
+
+<form method="GET" class="row g-3 mb-4">
+    <div class="col-md-4">
+        <select name="craft_type" class="form-select">
+            <option value="">全部工艺</option>
+            <option value="crochet" {% if craft_type == 'crochet' %}selected{% endif %}>钩针</option>
+            <option value="knitting" {% if craft_type == 'knitting' %}selected{% endif %}>棒针</option>
+        </select>
+    </div>
+    <div class="col-md-2 d-grid">
+        <button class="btn btn-outline-dark" type="submit">筛选</button>
+    </div>
+</form>
+
+<div class="row g-4">
+    {% for pattern in patterns %}
+        <div class="col-md-6 col-xl-4">
+            <div class="card h-100 shadow-sm">
+                {% if pattern.image_filename %}
+                    <img src="{{ url_for('uploaded_file', filename=pattern.image_filename) }}" class="card-img-top pattern-image" alt="{{ pattern.title }}">
+                {% endif %}
+                <div class="card-body">
+                    <h3 class="h5">{{ pattern.title }}</h3>
+                    <p class="text-muted mb-2">{{ pattern.craft_label() }} · 分享者：{{ pattern.owner.username }}</p>
+                    <p class="small mb-3">
+                        <span class="badge text-bg-light">{{ pattern.status_label() }}</span>
+                        <span class="badge text-bg-success">公开</span>
+                    </p>
+                    <a href="{{ url_for('pattern_detail', pattern_id=pattern.id) }}" class="btn btn-sm btn-primary">查看详情</a>
+                </div>
+            </div>
+        </div>
+    {% endfor %}
+</div>
+{% endblock %}

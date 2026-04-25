@@ -4,14 +4,20 @@
 <div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-2">
     <div>
         <h2 class="mb-1">{{ pattern.title }}</h2>
-        <p class="text-muted mb-0">{{ '钩针' if pattern.craft_type == 'crochet' else '棒针' }} · {{ pattern.category }} · {{ pattern.status }}</p>
+        <p class="text-muted mb-2">{{ pattern.craft_label() }} · {{ pattern.category }} · {{ pattern.status_label() }}</p>
+        <div class="d-flex gap-2 flex-wrap">
+            <span class="badge {% if pattern.is_public %}text-bg-success{% else %}text-bg-secondary{% endif %}">{{ pattern.visibility_label() }}</span>
+            <span class="badge text-bg-light">分享者：{{ pattern.owner.username }}</span>
+        </div>
     </div>
-    <div class="d-flex gap-2">
-        <a href="{{ url_for('edit_pattern', pattern_id=pattern.id) }}" class="btn btn-outline-primary">编辑</a>
-        <form method="POST" action="{{ url_for('delete_pattern', pattern_id=pattern.id) }}" onsubmit="return confirm('确定删除这个图解吗？');">
-            <button class="btn btn-outline-danger" type="submit">删除</button>
-        </form>
-    </div>
+    {% if pattern.can_manage(current_user) %}
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('edit_pattern', pattern_id=pattern.id) }}" class="btn btn-outline-primary">编辑</a>
+            <form method="POST" action="{{ url_for('delete_pattern', pattern_id=pattern.id) }}" onsubmit="return confirm('确定删除这个图解吗？');">
+                <button class="btn btn-outline-danger" type="submit">删除</button>
+            </form>
+        </div>
+    {% endif %}
 </div>
 
 <div class="row g-4">
@@ -64,17 +70,21 @@
                 {% else %}
                     <p class="text-muted">还没有记录，先添加第一条进度吧。</p>
                 {% endif %}
-                <form method="POST" action="{{ url_for('add_progress', pattern_id=pattern.id) }}">
-                    <div class="mb-3">
-                        <label class="form-label">进度内容</label>
-                        <textarea name="content" class="form-control" rows="3" placeholder="例如：已完成第 12 圈，下次从领口减针开始" required></textarea>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">百分比进度</label>
-                        <input type="number" name="percent" min="0" max="100" class="form-control" value="0">
-                    </div>
-                    <button type="submit" class="btn btn-primary w-100">更新进度</button>
-                </form>
+                {% if pattern.can_manage(current_user) %}
+                    <form method="POST" action="{{ url_for('add_progress', pattern_id=pattern.id) }}">
+                        <div class="mb-3">
+                            <label class="form-label">进度内容</label>
+                            <textarea name="content" class="form-control" rows="3" placeholder="例如：已完成第 12 圈，下次从领口减针开始" required></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">百分比进度</label>
+                            <input type="number" name="percent" min="0" max="100" class="form-control" value="0">
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">更新进度</button>
+                    </form>
+                {% else %}
+                    <div class="alert alert-light border mb-0">这是一条公开图解。你现在可以查看内容，但只有管理员可以编辑和更新进度。</div>
+                {% endif %}
             </div>
         </div>
 
@@ -83,10 +93,10 @@
                 <h3 class="h5 mb-3">附件</h3>
                 {% if pattern.image_filename %}
                     <p class="mb-2"><strong>封面图：</strong></p>
-                    <img src="{{ url_for('static', filename='../uploads/' ~ pattern.image_filename) }}" class="img-fluid rounded mb-3" alt="{{ pattern.title }}">
+                    <img src="{{ url_for('uploaded_file', filename=pattern.image_filename) }}" class="img-fluid rounded mb-3" alt="{{ pattern.title }}">
                 {% endif %}
                 {% if pattern.file_filename %}
-                    <a href="{{ url_for('static', filename='../uploads/' ~ pattern.file_filename) }}" class="btn btn-outline-secondary btn-sm" target="_blank">打开图解文件</a>
+                    <a href="{{ url_for('uploaded_file', filename=pattern.file_filename) }}" class="btn btn-outline-secondary btn-sm" target="_blank">打开图解文件</a>
                 {% else %}
                     <p class="text-muted mb-0">暂无附件。</p>
                 {% endif %}

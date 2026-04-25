@@ -37,12 +37,15 @@
         <div class="col-md-6 col-lg-4">
             <div class="card h-100 shadow-sm">
                 {% if pattern.image_filename %}
-                    <img src="{{ url_for('static', filename='../uploads/' ~ pattern.image_filename) }}" class="card-img-top pattern-image" alt="{{ pattern.title }}">
+                    <img src="{{ url_for('uploaded_file', filename=pattern.image_filename) }}" class="card-img-top pattern-image" alt="{{ pattern.title }}">
                 {% endif %}
                 <div class="card-body">
                     <h5 class="card-title">{{ pattern.title }}</h5>
-                    <p class="card-text text-muted mb-2">{{ '钩针' if pattern.craft_type == 'crochet' else '棒针' }} · {{ pattern.category }}</p>
-                    <p class="card-text"><span class="badge text-bg-light">{{ pattern.status }}</span></p>
+                    <p class="card-text text-muted mb-2">{{ pattern.craft_label() }} · {{ pattern.category }}</p>
+                    <p class="card-text d-flex gap-2 flex-wrap">
+                        <span class="badge text-bg-light">{{ pattern.status_label() }}</span>
+                        <span class="badge {% if pattern.is_public %}text-bg-success{% else %}text-bg-secondary{% endif %}">{{ pattern.visibility_label() }}</span>
+                    </p>
                     <a href="{{ url_for('pattern_detail', pattern_id=pattern.id) }}" class="btn btn-sm btn-primary">查看详情</a>
                 </div>
             </div>

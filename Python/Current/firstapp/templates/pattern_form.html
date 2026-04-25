@@ -77,6 +77,22 @@
                                    placeholder="gift, spring, flower">
                         </div>
 
+                        <div class="col-12">
+                            <div class="form-check public-toggle">
+                                <input
+                                    class="form-check-input"
+                                    type="checkbox"
+                                    id="is_public"
+                                    name="is_public"
+                                    {% if not pattern or pattern.is_public %}checked{% endif %}
+                                >
+                                <label class="form-check-label" for="is_public">
+                                    公开显示在图解馆中
+                                </label>
+                                <div class="form-text">勾选后，其他登录用户也能按分类看到这条图解。</div>
+                            </div>
+                        </div>
+
                         <div class="col-md-6">
                             <label class="form-label">封面图</label>
                             <input type="file" name="image" class="form-control" accept="image/*">

@@ -3,13 +3,21 @@
 {% block content %}
 <div class="p-5 mb-4 bg-light rounded-4 shadow-sm">
     <div class="container-fluid py-4">
-        <h1 class="display-6 fw-bold">整理你的钩织 / 棒针图解</h1>
+        <span class="eyebrow mb-3 d-inline-block">公开分享 + 个人整理</span>
+        <h1 class="display-6 fw-bold">先逛公开图解，再继续自己的编织项目</h1>
         <p class="col-md-9 fs-5">
-            把图解、图片、PDF 和编织进度放在同一个地方，随时查看上次做到哪里。
+            每位用户登录后都能浏览公开分类和公开图解；如果你愿意，也可以继续上传自己的图解、记录进度、整理私人项目。
         </p>
         <div class="mt-4">
-            <a href="{{ url_for('register') }}" class="btn btn-primary btn-lg me-2">开始注册</a>
-            <a href="{{ url_for('login') }}" class="btn btn-outline-secondary btn-lg">已有账号，去登录</a>
+            {% if current_user.is_authenticated %}
+                <a href="{{ url_for('library') }}" class="btn btn-primary btn-lg me-2">进入公开图解馆</a>
+                {% if current_user.is_admin %}
+                    <a href="{{ url_for('create_pattern') }}" class="btn btn-outline-secondary btn-lg">新增公开图解</a>
+                {% endif %}
+            {% else %}
+                <a href="{{ url_for('register') }}" class="btn btn-primary btn-lg me-2">开始注册</a>
+                <a href="{{ url_for('login') }}" class="btn btn-outline-secondary btn-lg">已有账号，去登录</a>
+            {% endif %}
         </div>
     </div>
 </div>
@@ -18,24 +26,24 @@
     <div class="col-md-4">
         <div class="card h-100 shadow-sm">
             <div class="card-body">
-                <h5 class="card-title">图解集中管理</h5>
-                <p class="card-text">按工艺、类型、难度、状态和标签来整理，不怕以后找不到。</p>
+                <h5 class="card-title">公开分类浏览</h5>
+                <p class="card-text">先按帽子、围巾、玩偶等分类逛公开图解，登录后就能直接查看内容。</p>
             </div>
         </div>
     </div>
     <div class="col-md-4">
         <div class="card h-100 shadow-sm">
             <div class="card-body">
-                <h5 class="card-title">进度实时记录</h5>
-                <p class="card-text">记录做到第几圈、第几个模块、还有下次开工要注意什么。</p>
+                <h5 class="card-title">个人项目继续记</h5>
+                <p class="card-text">你自己的图解、进度、备注和附件仍然能保存下来，方便继续编织。</p>
             </div>
         </div>
     </div>
     <div class="col-md-4">
         <div class="card h-100 shadow-sm">
             <div class="card-body">
-                <h5 class="card-title">图片与文件上传</h5>
-                <p class="card-text">支持上传封面图和 PDF 图解，让资料和项目记录放在一起。</p>
+                <h5 class="card-title">公开或私有都可以</h5>
+                <p class="card-text">公开图解由管理员统一维护，普通用户登录后只负责浏览，内容更稳定也更清晰。</p>
             </div>
         </div>
     </div>

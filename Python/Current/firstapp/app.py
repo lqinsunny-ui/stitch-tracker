@@ -2,7 +2,7 @@ import os
 from datetime import datetime
 from functools import wraps
 
-from flask import Flask, render_template, request, redirect, url_for, flash, abort
+from flask import Flask, render_template, request, redirect, url_for, flash, abort, send_from_directory
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import (
     LoginManager,
@@ -12,12 +12,22 @@ from flask_login import (
     login_required,
     current_user,
 )
+from sqlalchemy import inspect
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 UPLOAD_FOLDER = os.path.join(BASE_DIR, "uploads")
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "pdf"}
+ADMIN_EMAIL = "lqinsunny@gmail.com"
+CRAFT_TYPE_LABELS = {"crochet": "钩针", "knitting": "棒针"}
+STATUS_LABELS = {
+    "planned": "想做",
+    "in_progress": "进行中",
+    "completed": "已完成",
+    "paused": "暂停",
+    "abandoned": "放弃",
+}
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = "change-this-secret-key"
@@ -47,6 +57,10 @@ class User(UserMixin, db.Model):
 
     patterns = db.relationship("Pattern", backref="owner", lazy=True, cascade="all, delete-orphan")
 
+    @property
+    def is_admin(self) -> bool:
+        return self.email.lower() == ADMIN_EMAIL
+
     def set_password(self, password: str) -> None:
         self.password_hash = generate_password_hash(password)
 
@@ -72,6 +86,7 @@ class Pattern(db.Model):
     notes = db.Column(db.Text)
     image_filename = db.Column(db.String(255))
     file_filename = db.Column(db.String(255))
+    is_public = db.Column(db.Boolean, nullable=False, default=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -83,6 +98,18 @@ class Pattern(db.Model):
         cascade="all, delete-orphan",
         order_by="desc(ProgressLog.created_at)",
     )
+
+    def craft_label(self):
+        return CRAFT_TYPE_LABELS.get(self.craft_type, self.craft_type)
+
+    def status_label(self):
+        return STATUS_LABELS.get(self.status, self.status)
+
+    def visibility_label(self):
+        return "公开图解" if self.is_public else "仅自己可见"
+
+    def can_manage(self, user):
+        return user.is_authenticated and getattr(user, "is_admin", False)
 
 
 class ProgressLog(db.Model):    
@@ -100,6 +127,20 @@ def load_user(user_id):
 
 def allowed_file(filename: str) -> bool:
     return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
+
+
+def ensure_schema_updates():
+    db.create_all()
+    inspector = inspect(db.engine)
+    if "pattern" not in inspector.get_table_names():
+        return
+
+    pattern_columns = {column["name"] for column in inspector.get_columns("pattern")}
+    if "is_public" not in pattern_columns:
+        with db.engine.begin() as connection:
+            connection.exec_driver_sql(
+                "ALTER TABLE pattern ADD COLUMN is_public BOOLEAN NOT NULL DEFAULT 1"
+            )
 
 def save_uploaded_file(file_storage, prefix: str = ""):
     if not file_storage or not file_storage.filename:
@@ -127,9 +168,50 @@ def owner_required(model_getter):
 
     return decorator
 
+
+def admin_required(view_func):
+    @wraps(view_func)
+    def wrapped(*args, **kwargs):
+        if not current_user.is_authenticated or not current_user.is_admin:
+            abort(403)
+        return view_func(*args, **kwargs)
+
+    return wrapped
+
+
+def parse_public_checkbox():
+    return request.form.get("is_public") == "on"
+
+
+def build_library_sections(patterns):
+    sections = []
+    by_category = {}
+    for pattern in patterns:
+        by_category.setdefault(pattern.category, []).append(pattern)
+
+    for category in sorted(by_category):
+        category_patterns = sorted(
+            by_category[category],
+            key=lambda pattern: pattern.updated_at or pattern.created_at,
+            reverse=True,
+        )
+        sections.append(
+            {
+                "name": category,
+                "count": len(category_patterns),
+                "patterns": category_patterns,
+            }
+        )
+    return sections
+
 @app.route("/")
 def home():
     return render_template("home.html")
+
+
+@app.route("/uploads/<path:filename>")
+def uploaded_file(filename):
+    return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
 
 
 @app.route("/register", methods=["GET", "POST"])
@@ -173,7 +255,7 @@ def login():
         if user and user.check_password(password):
             login_user(user)
             flash("登录成功。", "success")
-            return redirect(url_for("dashboard"))
+            return redirect(url_for("library"))
         flash("邮箱或密码错误。", "danger")
 
     return render_template("login.html")
@@ -190,13 +272,22 @@ def logout():
 @app.route("/dashboard")
 @login_required
 def dashboard():
-    in_progress = Pattern.query.filter_by(user_id=current_user.id, status="in_progress").count()
-    planned = Pattern.query.filter_by(user_id=current_user.id, status="planned").count()
-    completed = Pattern.query.filter_by(user_id=current_user.id, status="completed").count()
-    recent_patterns = (
-        Pattern.query.filter_by(user_id=current_user.id)
+    if current_user.is_admin:
+        in_progress = Pattern.query.filter_by(status="in_progress").count()
+        planned = Pattern.query.filter_by(status="planned").count()
+        completed = Pattern.query.filter_by(status="completed").count()
+        recent_patterns = Pattern.query.order_by(Pattern.updated_at.desc()).limit(5).all()
+    else:
+        in_progress = 0
+        planned = 0
+        completed = 0
+        recent_patterns = []
+    public_pattern_count = Pattern.query.filter_by(is_public=True).count()
+    public_category_count = Pattern.query.with_entities(Pattern.category).filter_by(is_public=True).distinct().count()
+    recent_public_patterns = (
+        Pattern.query.filter_by(is_public=True)
         .order_by(Pattern.updated_at.desc())
-        .limit(5)
+        .limit(6)
         .all()
     )
     return render_template(
@@ -205,11 +296,61 @@ def dashboard():
         planned=planned,
         completed=completed,
         recent_patterns=recent_patterns,
+        public_pattern_count=public_pattern_count,
+        public_category_count=public_category_count,
+        recent_public_patterns=recent_public_patterns,
+    )
+
+
+@app.route("/library")
+@login_required
+def library():
+    search = request.args.get("search", "").strip()
+    craft_type = request.args.get("craft_type", "").strip()
+
+    query = Pattern.query.filter_by(is_public=True)
+
+    if search:
+        query = query.filter(Pattern.title.ilike(f"%{search}%"))
+    if craft_type:
+        query = query.filter_by(craft_type=craft_type)
+
+    public_patterns = query.order_by(Pattern.updated_at.desc()).all()
+    sections = build_library_sections(public_patterns)
+
+    return render_template(
+        "library.html",
+        sections=sections,
+        public_patterns=public_patterns,
+        search=search,
+        craft_type=craft_type,
+    )
+
+
+@app.route("/library/category/<path:category_name>")
+@login_required
+def library_category(category_name):
+    craft_type = request.args.get("craft_type", "").strip()
+    query = Pattern.query.filter_by(is_public=True, category=category_name)
+
+    if craft_type:
+        query = query.filter_by(craft_type=craft_type)
+
+    patterns = query.order_by(Pattern.updated_at.desc()).all()
+    if not patterns:
+        abort(404)
+
+    return render_template(
+        "library_category.html",
+        category_name=category_name,
+        patterns=patterns,
+        craft_type=craft_type,
     )
 
 
 @app.route("/patterns")
 @login_required
+@admin_required
 def pattern_list():
     search = request.args.get("search", "").strip()
     status = request.args.get("status", "").strip()
@@ -230,6 +371,7 @@ def pattern_list():
 
 @app.route("/patterns/new", methods=["GET", "POST"])
 @login_required
+@admin_required
 def create_pattern():
     if request.method == "POST":
         title = request.form.get("title", "").strip()
@@ -242,6 +384,7 @@ def create_pattern():
         status = request.form.get("status", "planned")
         notes = request.form.get("notes", "").strip()
         tags_text = request.form.get("tags", "").strip()
+        is_public = parse_public_checkbox()
 
         if not title or not category:
             flash("图解名称和成品分类是必填项。", "danger")
@@ -263,6 +406,7 @@ def create_pattern():
             notes=notes,
             image_filename=image_filename,
             file_filename=file_filename,
+            is_public=is_public,
         )
 
         for raw_tag in [t.strip() for t in tags_text.split(",") if t.strip()]:
@@ -280,16 +424,17 @@ def create_pattern():
 
 @app.route("/patterns/<int:pattern_id>")
 @login_required
-@owner_required(lambda pattern_id: Pattern.query.get_or_404(pattern_id))
 def pattern_detail(pattern_id):
     pattern = Pattern.query.get_or_404(pattern_id)
+    if not pattern.is_public and pattern.user_id != current_user.id:
+        abort(403)
     latest_progress = pattern.progress_logs[0] if pattern.progress_logs else None
     return render_template("pattern_detail.html", pattern=pattern, latest_progress=latest_progress)
 
 
 @app.route("/patterns/<int:pattern_id>/edit", methods=["GET", "POST"])
 @login_required
-@owner_required(lambda pattern_id: Pattern.query.get_or_404(pattern_id))
+@admin_required
 def edit_pattern(pattern_id):
     pattern = Pattern.query.get_or_404(pattern_id)
 
@@ -303,6 +448,7 @@ def edit_pattern(pattern_id):
         pattern.source = request.form.get("source", "").strip()
         pattern.status = request.form.get("status", "planned")
         pattern.notes = request.form.get("notes", "").strip()
+        pattern.is_public = parse_public_checkbox()
 
         new_image = save_uploaded_file(request.files.get("image"), prefix="img_")
         new_file = save_uploaded_file(request.files.get("pattern_file"), prefix="file_")
@@ -328,7 +474,7 @@ def edit_pattern(pattern_id):
 
 @app.route("/patterns/<int:pattern_id>/delete", methods=["POST"])
 @login_required
-@owner_required(lambda pattern_id: Pattern.query.get_or_404(pattern_id))
+@admin_required
 def delete_pattern(pattern_id):
     pattern = Pattern.query.get_or_404(pattern_id)
     db.session.delete(pattern)
@@ -339,7 +485,7 @@ def delete_pattern(pattern_id):
 
 @app.route("/patterns/<int:pattern_id>/progress", methods=["POST"])
 @login_required
-@owner_required(lambda pattern_id: Pattern.query.get_or_404(pattern_id))
+@admin_required
 def add_progress(pattern_id):
     pattern = Pattern.query.get_or_404(pattern_id)
     content = request.form.get("content", "").strip()
@@ -368,16 +514,23 @@ def add_progress(pattern_id):
 
 @app.context_processor
 def inject_now():
-    return {"now": datetime.utcnow()}
+    return {
+        "now": datetime.utcnow(),
+        "craft_type_labels": CRAFT_TYPE_LABELS,
+        "status_labels": STATUS_LABELS,
+        "admin_email": ADMIN_EMAIL,
+    }
 
 
 @app.cli.command("init-db")
 def init_db_command():
-    db.create_all()
+    ensure_schema_updates()
     print("Database initialized.")
 
 
+with app.app_context():
+    ensure_schema_updates()
+
+
 if __name__ == "__main__":
-    with app.app_context():
-        db.create_all()
     app.run(debug=True)

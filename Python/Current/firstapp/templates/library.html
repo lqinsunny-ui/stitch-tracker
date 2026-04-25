@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% block title %}公开图解馆{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-3">
+    <div>
+        <h2 class="mb-1">公开图解馆</h2>
+        <p class="text-muted mb-0">登录用户都能先按分类浏览这里的公开图解，再决定要不要收藏或继续自己的项目。</p>
+    </div>
+    {% if current_user.is_admin %}
+        <a href="{{ url_for('create_pattern') }}" class="btn btn-primary">+ 添加公开图解</a>
+    {% endif %}
+</div>
+
+<form method="GET" class="row g-3 mb-4">
+    <div class="col-md-5">
+        <input type="text" name="search" class="form-control" placeholder="按图解名称搜索公开内容" value="{{ search }}">
+    </div>
+    <div class="col-md-3">
+        <select name="craft_type" class="form-select">
+            <option value="">全部工艺</option>
+            <option value="crochet" {% if craft_type == 'crochet' %}selected{% endif %}>钩针</option>
+            <option value="knitting" {% if craft_type == 'knitting' %}selected{% endif %}>棒针</option>
+        </select>
+    </div>
+    <div class="col-md-2 d-grid">
+        <button class="btn btn-outline-dark" type="submit">筛选</button>
+    </div>
+    <div class="col-md-2 d-grid">
+        <a href="{{ url_for('library') }}" class="btn btn-outline-secondary">清空</a>
+    </div>
+</form>
+
+{% if sections %}
+    <div class="row g-3 mb-5">
+        {% for section in sections %}
+            <div class="col-md-6 col-lg-4">
+                <a href="{{ url_for('library_category', category_name=section.name) }}" class="text-decoration-none text-reset">
+                    <div class="card h-100 shadow-sm category-card">
+                        <div class="card-body">
+                            <div class="small text-muted mb-2">公开分类</div>
+                            <h3 class="h5 mb-2">{{ section.name }}</h3>
+                            <p class="mb-0 text-muted">{{ section.count }} 个图解</p>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        {% endfor %}
+    </div>
+
+    {% for section in sections %}
+        <section class="mb-5">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                <div>
+                    <h3 class="h4 mb-1">{{ section.name }}</h3>
+                    <p class="text-muted mb-0">{{ section.count }} 个公开图解</p>
+                </div>
+                <a href="{{ url_for('library_category', category_name=section.name) }}" class="btn btn-sm btn-outline-dark">查看这一类</a>
+            </div>
+            <div class="row g-4">
+                {% for pattern in section.patterns[:3] %}
+                    <div class="col-md-6 col-xl-4">
+                        <div class="card h-100 shadow-sm">
+                            {% if pattern.image_filename %}
+                                <img src="{{ url_for('uploaded_file', filename=pattern.image_filename) }}" class="card-img-top pattern-image" alt="{{ pattern.title }}">
+                            {% endif %}
+                            <div class="card-body">
+                                <h4 class="h5">{{ pattern.title }}</h4>
+                                <p class="text-muted mb-2">{{ pattern.craft_label() }} · {{ pattern.owner.username }}</p>
+                                <p class="small mb-3">
+                                    <span class="badge text-bg-light">{{ pattern.status_label() }}</span>
+                                    <span class="badge text-bg-success">公开</span>
+                                </p>
+                                <a href="{{ url_for('pattern_detail', pattern_id=pattern.id) }}" class="btn btn-sm btn-primary">查看详情</a>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+    {% endfor %}
+{% else %}
+        <div class="card shadow-sm">
+            <div class="card-body py-5 text-center">
+                <h3 class="h5">公开图解馆里还没有符合条件的内容</h3>
+                {% if current_user.is_admin %}
+                    <p class="text-muted mb-3">你可以先新增一条图解，并勾选“公开显示在图解馆中”。</p>
+                    <a href="{{ url_for('create_pattern') }}" class="btn btn-primary">去新增图解</a>
+                {% else %}
+                    <p class="text-muted mb-0">等管理员添加第一批公开图解后，这里就会显示分类内容。</p>
+                {% endif %}
+            </div>
+        </div>
+{% endif %}
+{% endblock %}
